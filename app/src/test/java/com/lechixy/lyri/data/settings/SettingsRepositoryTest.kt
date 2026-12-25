@@ -1,0 +1,116 @@
+package com.lechixy.lyri.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** For tests that write more than once, which the file on disk does not always allow on Windows. */
+private class MemoryStore : DataStore<Preferences> {
+    override val data = MutableStateFlow(emptyPreferences())
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences) = transform(data.value).also { data.value = it }
+}
+
+class SettingsRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private fun TestScope.repository() = SettingsRepository(
+        PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "settings.preferences_pb") },
+    )
+
+    @Test fun defaultsWhenEmpty() = runTest {
+        assertEquals(LyriSettings(), repository().settings.first())
+    }
+
+    @Test fun allowedPackagesRoundTrip() = runTest {
+        val repo = repository()
+        repo.update { it.copy(allowedPackages = setOf("com.spotify.music"), themeMode = ThemeMode.Dark, onboardingDone = true) }
+        assertEquals(
+            LyriSettings(allowedPackages = setOf("com.spotify.music"), themeMode = ThemeMode.Dark, onboardingDone = true),
+            repo.settings.first(),
+        )
+    }
+
+    @Test fun emptyAllowedSetMeansAll() = runTest {
+        val repo = repository()
+        // One write per test: a second DataStore write in a row can fail to rename its file on Windows.
+        repo.update { it.copy(allowedPackages = emptySet(), onboardingDone = true) }
+        assertNull(repo.settings.first().allowedPackages)
+    }
+
+    @Test fun amoledThemeRoundTrips() = runTest {
+        val repo = repository()
+        repo.update { it.copy(themeMode = ThemeMode.Amoled) }
+        assertEquals(ThemeMode.Amoled, repo.settings.first().themeMode)
+    }
+
+    @Test fun particlesPersist() = runTest {
+        val repo = repository()
+        assertEquals(true, repo.settings.first().particles)
+        repo.update { it.copy(particles = false) }
+        assertEquals(false, repo.settings.first().particles)
+    }
+
+    /** Until the user chooses, the tunnel is neither on nor off; a slow device is remembered separately. */
+    @Test fun tunnelSettingsRoundTrip() = runTest {
+        val repo = repository()
+        assertNull(repo.settings.first().tunnel)
+        repo.update { it.copy(tunnel = false, tunnelSlow = true, tunnelBackdrop = TunnelBackdrop.Amoled, starSync = false, songInfo = false, songIntro = SongIntro.Card) }
+        val saved = repo.settings.first()
+        assertEquals(false, saved.tunnel)
+        assertEquals(true, saved.tunnelSlow)
+        assertEquals(TunnelBackdrop.Amoled, saved.tunnelBackdrop)
+        assertEquals(false, saved.starSync)
+        assertEquals(false, saved.songInfo)
+        assertEquals(SongIntro.Card, saved.songIntro)
+    }
+
+    /** The setting components write single keys; the rest of the app reads them together. */
+    @Test fun aSingleSettingShowsInTheWhole() = runTest {
+        val repo = repository()
+        repo.set(SettingsKeys.THEME_MODE, ThemeMode.Amoled.name)
+        assertEquals(ThemeMode.Amoled.name, repo.get(SettingsKeys.THEME_MODE).first())
+        assertEquals(LyriSettings(themeMode = ThemeMode.Amoled), repo.settings.first())
+    }
+
+    @Test fun theKeysStandForTheSameDefaults() = runTest {
+        val repo = repository()
+        val defaults = LyriSettings()
+        assertEquals(defaults.themeMode.name, repo.get(SettingsKeys.THEME_MODE).first())
+        assertEquals(defaults.dynamicColor, repo.get(SettingsKeys.DYNAMIC_COLOR).first())
+        assertEquals(defaults.particles, repo.get(SettingsKeys.PARTICLES).first())
+        assertEquals(defaults.starSync, repo.get(SettingsKeys.STAR_SYNC).first())
+        assertEquals(defaults.songIntro.name, repo.get(SettingsKeys.SONG_INTRO).first())
+        assertEquals(defaults.tunnelBackdrop.name, repo.get(SettingsKeys.TUNNEL_BACKDROP).first())
+        assertEquals(true, repo.get(SettingsKeys.TUNNEL.copy(defaultValue = true)).first())
+    }
+
+    @Test fun resetGoesBackToTheDefault() = runTest {
+        val store = MemoryStore()
+        store.edit { it[SettingsKeys.TUNNEL.key] = true }
+        val repo = SettingsRepository(store)
+        assertEquals(true, repo.settings.first().tunnel)
+        repo.reset(SettingsKeys.TUNNEL)
+        assertNull(repo.settings.first().tunnel)
+    }
+
+    @Test fun theFirstStartAndANewVersionShowWhatsNewOnce() = runTest {
+        val repo = SettingsRepository(MemoryStore())
+        assertTrue(repo.recordStartupVersion("v1.0.0"))
+        assertFalse(repo.recordStartupVersion("V1.0.0"))
+        assertTrue(repo.recordStartupVersion("1.1.0"))
+    }
+}

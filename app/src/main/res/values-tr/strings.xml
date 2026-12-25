@@ -1,0 +1,328 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_now_playing">Şimdi Çalıyor</string>
+    <string name="nav_library">Kütüphane</string>
+    <string name="nav_settings">Ayarlar</string>
+    <string name="now_playing_idle">Herhangi bir müzik uygulamasında bir şey çal, sözler burada görünsün.</string>
+    <string name="lyrics_instrumental">Enstrümantal</string>
+    <string name="lyrics_missing">Bu şarkı için söz bulunamadı.</string>
+    <string name="lyrics_rate_limited">Çok fazla söz isteği gönderildi. %1$d sn sonra tekrar denenecek.</string>
+    <string name="lyrics_error">Sözler yüklenemedi.</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_search">Ara</string>
+    <string name="lyrics_rate_limited_search">Şimdilik çok fazla arama yapıldı. Bir dakika sonra tekrar dene.</string>
+    <string name="action_retry">Tekrar dene</string>
+    <string name="permission_title">Bildirim erişimine izin ver</string>
+    <string name="permission_body">Lyri, müzik uygulamalarının hangi şarkıyı çaldığını bildirim erişimi üzerinden okur. Bildirimlerini okumaz.</string>
+    <string name="permission_action">Ayarları aç</string>
+    <string name="settings_source">Kaynak</string>
+    <string name="settings_source_summary">Müzik uygulamaları ve söz kaynakları</string>
+    <string name="settings_appearance">Görünüm</string>
+    <string name="settings_appearance_summary">Tema, renkler ve sözler</string>
+    <string name="settings_about">Hakkında</string>
+    <string name="settings_about_summary">Uygulama sürümü, kaynak kodu ve değişiklik günlüğü</string>
+    <string name="settings_back">Geri</string>
+    <string name="settings_permission_granted">Bildirim erişimi açık</string>
+    <string name="settings_permission_missing">Bildirim erişimi kapalı</string>
+    <string name="settings_music_apps">Müzik uygulamaları</string>
+    <string name="settings_music_apps_hint">Sözler yalnızca burada açık olan uygulamaları takip eder.</string>
+    <string name="settings_music_apps_empty">Henüz müzik uygulaması bulunamadı. Bir şey çal, sonra geri gel.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Sistemi takip et</string>
+    <string name="settings_theme_light">Açık</string>
+    <string name="settings_theme_dark">Koyu</string>
+    <string name="settings_theme_amoled">AMOLED (tam siyah)</string>
+    <string name="settings_dynamic_color">Dinamik renk</string>
+    <string name="settings_dynamic_color_summary">Duvar kağıdındaki renkleri kullan</string>
+    <string name="settings_search">Ayarlarda ara</string>
+    <string name="settings_access">Bildirim erişimi</string>
+    <string name="settings_colour">Renk</string>
+    <string name="settings_lyrics_section">Sözler</string>
+    <string name="settings_particles">Söz parçacıkları</string>
+    <string name="settings_particles_summary">Vurgulu kelimelerin etrafındaki semboller ve hareket. Sistem animasyonları kapalıyken çalışmaz.</string>
+    <string name="song_info">Şarkı bilgileri</string>
+    <string name="lyrics_source">Sözlerin kaynağı</string>
+    <string name="lyrics_writers">Söz yazarları</string>
+    <string name="control_play">Oynat</string>
+    <string name="control_pause">Duraklat</string>
+    <string name="control_next">Sonraki şarkı</string>
+    <string name="control_previous">Önceki şarkı</string>
+    <string name="control_seek">Şarkı konumu</string>
+    <string name="lyrics_jump">Bu satıra atla</string>
+    <string name="lyrics_timing">Söz zamanı</string>
+    <string name="lyrics_timing_value">%1$s sn</string>
+    <string name="lyrics_timing_later">Sözleri daha geç göster</string>
+    <string name="lyrics_timing_earlier">Sözleri daha erken göster</string>
+    <string name="lyrics_timing_is_later">Daha geç</string>
+    <string name="lyrics_timing_is_earlier">Daha erken</string>
+    <string name="lyrics_timing_reset">Söz zamanını sıfırla</string>
+    <string name="lyrics_timing_done">Bitti</string>
+    <string name="lyrics_search">Başka söz seç</string>
+    <string name="lyrics_search_field">Şarkı adı, sanatçı veya sözler</string>
+    <string name="lyrics_search_empty">Bir şey bulunamadı. Daha az kelimeyle dene.</string>
+    <string name="lyrics_search_failed">Arama yapılamadı. Bağlantını kontrol et.</string>
+    <string name="lyrics_search_chosen">Seçili</string>
+    <string name="lyrics_search_automatic">Otomatik sözleri kullan</string>
+    <string name="lyrics_follow">Sözleri takip et</string>
+    <string name="lyrics_replay_effect">%1$s için söz efektini tekrar oynat</string>
+    <string name="lyrics_loading">Sözler yükleniyor</string>
+    <string name="lyrics_mode_word">Kelime kelime</string>
+    <string name="lyrics_mode_mixed">Kelime ve satır zamanlı</string>
+    <string name="lyrics_mode_line">Satır satır</string>
+    <string name="lyrics_mode_plain">Düz sözler</string>
+    <string name="tunnel_view">Tünel görünümü</string>
+    <string name="tunnel_description">Şarkı sözleri, tünel görünümü</string>
+    <string name="tunnel_fullscreen">Tam ekran</string>
+    <string name="tunnel_fullscreen_exit">Tam ekrandan çık</string>
+    <string name="tunnel_backdrop">Arka plan: %1$s. Değiştir: %2$s</string>
+    <string name="tunnel_backdrop_album">Albüm kapağı</string>
+    <string name="tunnel_backdrop_tint">Albüm renkleri</string>
+    <string name="tunnel_backdrop_amoled">AMOLED siyah</string>
+    <string name="star_sync">Yıldızları sözlere eşle</string>
+    <string name="settings_tunnel_summary">Sözler kelime kelime sana doğru uçar. Sen seçene kadar Lyri, cihazın akıcı çalıştırabildiği yerde açar.</string>
+    <string name="settings_tunnel_backdrop">Tünel arka planı</string>
+    <string name="settings_star_sync_summary">Sözlerin arkasındaki yıldızlar kelimelerin hızında hareket eder.</string>
+    <string name="settings_song_intro">Şarkı değişince</string>
+    <string name="settings_song_intro_summary">Şarkı bilgileri gizliyken yeni şarkıyı birkaç saniye gösterir.</string>
+    <string name="song_intro_automatic">Otomatik</string>
+    <string name="song_intro_details">Bilgiler ve kontroller</string>
+    <string name="song_intro_card">Küçük kart</string>
+    <string name="state_on">Açık</string>
+    <string name="state_off">Kapalı</string>
+    <string name="settings_general">Genel</string>
+    <string name="settings_general_summary">Dil ve bildirim erişimi</string>
+    <string name="settings_group_language">Dil</string>
+    <string name="settings_app_language">Uygulama dili</string>
+    <string name="settings_group_credits">Teşekkürler</string>
+    <string name="credit_lrclib_summary">Şarkı sözleri (lrclib.net)</string>
+    <string name="credit_musicbrainz_summary">Söz yazarları (musicbrainz.org)</string>
+    <string name="settings_clear_search">Aramayı temizle</string>
+    <string name="settings_no_results">Eşleşen ayar bulunamadı</string>
+    <string name="settings_reset_value">%1$s ayarını varsayılana döndür</string>
+    <string name="settings_expanded">Açık</string>
+    <string name="settings_collapsed">Kapalı</string>
+    <string name="settings_changelog">Değişiklik günlüğü</string>
+    <string name="settings_changelog_description">Sürüm notlarını ve uygulamadaki değişiklikleri görüntüle</string>
+    <string name="changelog_failed">Sürüm notları yüklenemedi.</string>
+    <string name="changelog_empty">Henüz yayınlanmış bir sürüm yok.</string>
+    <string name="settings_made_by">\@lechixy tarafından geliştirildi</string>
+    <string name="settings_for_you">Sadece senin için 💖</string>
+    <string name="settings_version">Sürüm %1$s</string>
+    <string name="settings_updated">Son güncelleme: %1$s</string>
+    <string name="settings_github">Projeyi GitHub’da incelemek için tıkla</string>
+    <string name="release_whats_new">Yenilikler</string>
+    <string name="release_update_available">Güncelleme mevcut</string>
+    <string name="release_publication_date">%1$s (%2$s)</string>
+    <string name="release_no_notes">Sürüm notları şu anda kullanılamıyor, yayınlanan sürümleri GitHub’dan görüntüleyebilirsin</string>
+    <string name="release_update">Güncelle</string>
+    <string name="release_later">Daha sonra</string>
+    <string name="settings_floating">Yüzen sözler</string>
+    <string name="settings_floating_summary">Başka uygulamalardayken sözler</string>
+    <string name="settings_pip_section">Pencere içinde pencere</string>
+    <string name="settings_pip">Çıkınca küçük pencere</string>
+    <string name="settings_pip_summary">Şarkı çalarken Şimdi Çalıyor\'dan çıkınca sözler küçük bir pencerede kalır.</string>
+    <string name="settings_overlay_section">Diğer uygulamaların üzerinde</string>
+    <string name="settings_overlay">Diğer uygulamaların üzerinde sözler</string>
+    <string name="settings_overlay_summary">İstediğin yere sürükleyebileceğin küçük bir kart. Kapatmak için en alta sürükle. Pencere içinde pencerenin yerini alır.</string>
+    <string name="settings_overlay_permission">Lyri\'nin diğer uygulamaların üzerinde görünmesi için sistem izni gerekiyor. İzin vermek için dokun.</string>
+    <string name="settings_overlay_size">Boyut</string>
+    <string name="overlay_size_small">Küçük</string>
+    <string name="overlay_size_medium">Orta</string>
+    <string name="overlay_size_large">Büyük</string>
+    <string name="settings_overlay_opacity">Arka plan</string>
+    <string name="settings_overlay_opacity_none">Yok</string>
+    <string name="settings_overlay_next_line">Sonraki satırı göster</string>
+    <string name="settings_overlay_locked">Yerine kilitle</string>
+    <string name="settings_overlay_locked_summary">Dokunuşlar alttaki uygulamaya geçer.</string>
+    <string name="overlay_channel">Yüzen sözler</string>
+    <string name="overlay_notification">Sözler diğer uygulamaların üzerinde gösteriliyor</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="settings_library_summary">Temalarını ve kelimelerini yedekle, sıfırla</string>
+    <string name="library_backup">Temaların ve kelimelerin</string>
+    <string name="library_export">Kütüphaneyi dışa aktar</string>
+    <string name="library_export_summary">Temalarını, kelimelerini ve değişikliklerini bir dosyaya kaydeder.</string>
+    <string name="library_import">Kütüphaneyi içe aktar</string>
+    <string name="library_import_summary">Dosyadakileri ekler. İkisinde de olan değişikliklerde dosyadaki geçerli olur.</string>
+    <string name="library_reset_all">Kütüphaneyi sıfırla</string>
+    <string name="library_reset_all_summary">Bütün temalar ve kelimeler ilk haline döner.</string>
+    <string name="library_reset_all_message">Eklediğin temalar, kelimeler ve bütün değişikliklerin silinir. Bu geri alınamaz.</string>
+    <string name="library_exported">Kütüphane dışa aktarıldı</string>
+    <string name="library_imported">Kütüphane içe aktarıldı</string>
+    <string name="library_export_failed">Dosya kaydedilemedi.</string>
+    <string name="library_import_failed">Bu dosya bir Lyri kütüphanesi değil.</string>
+    <string name="library_import_newer">Bu dosya Lyri\'nin daha yeni bir sürümüyle oluşturulmuş.</string>
+    <string name="library_search">Tema veya kelime ara</string>
+    <string name="library_all">Tümü</string>
+    <string name="library_own">Temalarım</string>
+    <string name="library_changed">Özelleştirilen</string>
+    <string name="library_is_changed">Özelleştirildi</string>
+    <string name="library_group_other">Diğer</string>
+    <string name="library_empty">Eşleşen tema yok.</string>
+    <string name="library_new_theme">Yeni tema</string>
+    <string name="library_name">Ad</string>
+    <string name="library_rename">Yeniden adlandır</string>
+    <string name="library_delete">Sil</string>
+    <string name="library_delete_message">Tema ve kelimeleri silinir. Bu geri alınamaz.</string>
+    <string name="library_reset">Sıfırla</string>
+    <string name="library_reset_message">Tema ilk haline döner, eklediğin kelimeler silinir.</string>
+    <string name="library_enabled">Bu temayı kullan</string>
+    <string name="library_enabled_summary">Kapalıyken kelimeleri sözlerde vurgulanmaz.</string>
+    <string name="library_look">Görünüm</string>
+    <string name="library_colours">Renkler</string>
+    <string name="library_colour">Renk</string>
+    <string name="library_colour_start">Başlangıç rengi</string>
+    <string name="library_colour_middle">Orta renk</string>
+    <string name="library_colour_end">Bitiş rengi</string>
+    <string name="library_colour_code">Renk kodu</string>
+    <string name="library_colour_automatic">Otomatik</string>
+    <string name="library_hue">Ton</string>
+    <string name="library_saturation">Doygunluk</string>
+    <string name="library_brightness">Parlaklık</string>
+    <string name="library_symbols">Animasyon</string>
+    <string name="library_symbols_summary">Kapalıyken yalnızca renkler görünür.</string>
+    <string name="library_motion">Hareket</string>
+    <string name="library_motion_default">Saçılma</string>
+    <string name="library_letters">Harfler</string>
+    <string name="library_letters_none">Yerinde durur</string>
+    <string name="library_symbol">Sembol %1$d</string>
+    <string name="library_own_words">Senin kelimelerin</string>
+    <string name="library_add_word">Kelime veya ifade ekle</string>
+    <string name="library_word_hint">Kelimenin tamamı eşleşir. Diğer çekimlerini ayrıca ekle.</string>
+    <string name="library_word_refused">En az bir harf içermeli.</string>
+    <string name="library_word_moves">Şu an %1$s temasında. Eklersen buraya taşınır.</string>
+    <string name="library_remove_word">%1$s kelimesini kaldır</string>
+    <string name="library_builtin_words">Yerleşik kelimeler</string>
+    <string name="library_builtin_hint">Kapatmak için kelimeye dokun. … ile bitenler Türkçe ekleriyle de bulunur.</string>
+    <string name="library_try">Bir satır dene</string>
+    <string name="library_try_summary">Hangi kelimenin hangi temayla parladığını gör</string>
+    <string name="library_try_field">Bir söz satırı</string>
+    <string name="library_try_example">Bu gece kalbim yanıyor</string>
+    <string name="library_try_empty">Bu satırda temalı kelime yok.</string>
+    <plurals name="library_themes">
+        <item quantity="one">%1$,d tema</item>
+        <item quantity="other">%1$,d tema</item>
+    </plurals>
+    <plurals name="library_matching_words">
+        <item quantity="one">%1$,d eşleşen kelime</item>
+        <item quantity="other">%1$,d eşleşen kelime</item>
+    </plurals>
+    <plurals name="library_words">
+        <item quantity="one">%1$,d kelime</item>
+        <item quantity="other">%1$,d kelime</item>
+    </plurals>
+    <!-- In the order of GroupIds in LibraryScreen.kt. -->
+    <string-array name="library_groups">
+        <item>Klasik</item>
+        <item>Genişletilmiş</item>
+        <item>Dünya ve yerler</item>
+        <item>Mesafe ve keşif</item>
+        <item>Tepkiler</item>
+        <item>Aksiyon ve çatışma</item>
+        <item>Hava ve ufuk</item>
+        <item>Beden ve duyular</item>
+        <item>Yakınlık</item>
+        <item>Nefes ve ses</item>
+        <item>Şehir ve yollar</item>
+        <item>Aile ve insanlar</item>
+        <item>Rüya ve huzursuzluk</item>
+        <item>Kanatlar ve ateş böcekleri</item>
+        <item>Hareket ve dinlenme</item>
+        <item>Konuşma ve cevaplar</item>
+        <item>Tat ve doku</item>
+        <item>Gökyüzü</item>
+        <item>Anılar</item>
+        <item>Müzik</item>
+        <item>Gözyaşı</item>
+        <item>Kumaş ve koku</item>
+        <item>Efsane ve kehanet</item>
+        <item>Yazı ve mektuplar</item>
+        <item>Işık ve gölge</item>
+        <item>Özgürlük ve kader</item>
+        <item>Lezzetler</item>
+        <item>Zaman</item>
+        <item>Deniz</item>
+        <item>İlk buluşma ve düğün</item>
+        <item>İç çatışma</item>
+        <item>Ufuklar</item>
+        <item>Kapılar ve eşikler</item>
+        <item>Sayılar</item>
+        <item>Ayrılık</item>
+        <item>Sözler ve güven</item>
+        <item>Özlem</item>
+        <item>İyileşme</item>
+        <item>Korunma</item>
+    </string-array>
+    <string name="settings_group_help">Yardım</string>
+    <string name="settings_tour">Tanıtımı tekrar göster</string>
+    <string name="settings_tour_summary">Lyri\'nin ne yaptığını ve neye ihtiyaç duyduğunu kısaca gezdirir</string>
+    <string name="welcome_title">Selam, ben Lyri</string>
+    <string name="welcome_body">Dinlediğin şarkının sözleri burada kelime kelime canlanır. Kurulum bir dakika bile sürmez.</string>
+    <string name="welcome_word_love">aşk</string>
+    <string name="welcome_word_dance">dans</string>
+    <string name="welcome_word_dream">hayal</string>
+    <string name="welcome_word_fire">ateş</string>
+    <string name="welcome_access_title">Şarkını bulalım</string>
+    <string name="welcome_access_body">Android, çalan şarkıyı “bildirim erişimi” üzerinden paylaşıyor. Adı büyük, Lyri\'nin kullandığı kısmı küçük.</string>
+    <string name="welcome_access_sees">Şarkıyı, sanatçıyı ve nerede olduğunu görür</string>
+    <string name="welcome_access_not">Mesajlarını ve bildirimlerini okumaz</string>
+    <string name="welcome_access_undo">İstediğin an kapatabilirsin</string>
+    <string name="welcome_access_action">İzin sayfasını aç</string>
+    <string name="welcome_access_waiting">Henüz açılmamış, sorun değil. Listede Lyri\'yi aç ve geri dön, ben fark ederim.</string>
+    <string name="welcome_access_grey">Anahtar gri mi?</string>
+    <string name="welcome_access_grey_body">Android bunu Play Store dışından kurulan uygulamalarda yapar. Lyri\'nin uygulama bilgisi sayfasında üstteki ⋮ menüsünü aç, “Kısıtlanmış ayarlara izin ver”i seç ve tekrar dene.</string>
+    <string name="welcome_access_app_info">Uygulama bilgisini aç</string>
+    <string name="welcome_access_done">Erişim açık, burada işin yok</string>
+    <string name="welcome_access_hears">Görüyorum: %1$s</string>
+    <string name="welcome_access_silent">Ne zaman istersen bir şarkı aç, yakalarım</string>
+    <string name="welcome_look_title">Sözler nasıl görünsün?</string>
+    <string name="welcome_look_body">Hoşuna gideni seç. Şimdi Çalıyor\'un üstünden her an değiştirebilirsin.</string>
+    <string name="welcome_look_list">Liste</string>
+    <string name="welcome_look_list_body">Satırlar aşağı akar; sakin ve rahat okunur</string>
+    <string name="welcome_look_tunnel">Tünel</string>
+    <string name="welcome_look_tunnel_body">Kelimeler yıldızların arasından sana doğru uçar</string>
+    <string name="welcome_floating_title">Sözler yanında gelsin</string>
+    <string name="welcome_floating_body">Başka bir uygulamadayken küçük bir kart söylemeye devam edebilir. Tamamen sana kalmış.</string>
+    <string name="welcome_floating_switch">Yüzen sözler</string>
+    <string name="welcome_floating_ask">Android, diğer uygulamaların üzerinde göstermek için iznini soracak</string>
+    <string name="welcome_floating_ready">İzin zaten var, açman yeterli</string>
+    <string name="welcome_floating_on">Açık. Kartı istediğin yere sürükle, kapatmak için en alta bırak</string>
+    <string name="welcome_done_title">Hazırsın</string>
+    <string name="welcome_done_body">Bir şarkı aç ve arkana yaslan.</string>
+    <string name="welcome_almost_title">Neredeyse hazır</string>
+    <string name="welcome_almost_body">Şimdiden gezinebilirsin. Sözleri görmek için bildirim erişimi hâlâ gerekli.</string>
+    <string name="welcome_sum_access_on">Lyri çalan şarkıyı görebiliyor</string>
+    <string name="welcome_sum_access_off">Bildirim erişimi kapalı. Dönmek için dokun</string>
+    <string name="welcome_sum_look">Sözlerin görünümü: %1$s</string>
+    <string name="welcome_sum_floating_on">Yüzen sözler açık</string>
+    <string name="welcome_sum_floating_off">Yüzen sözler kapalı, Ayarlar\'dan açabilirsin</string>
+    <string name="welcome_begin">Başlayalım</string>
+    <string name="welcome_next">İleri</string>
+    <string name="welcome_later">Şimdi değil</string>
+    <string name="welcome_skip">Atla</string>
+    <string name="welcome_close">Kapat</string>
+    <string name="welcome_start">Dinlemeye başla</string>
+    <string name="welcome_step">Adım %1$d / %2$d</string>
+    <string name="credit_unison_summary">Dinleyicilerin zamanladığı sözler (unison.betterlyrics.org)</string>
+    <string name="credit_lrcred_summary">Kelime kelime ve şarkıcıya göre sözler (lrc.red)</string>
+    <string name="credit_kuromoji_summary">Japonca okunuşlar, IPA sözlüğüyle (Apache 2.0)</string>
+    <string name="lyrics_shared_by">Paylaşan</string>
+    <string name="settings_lyrics_providers">Söz kaynakları</string>
+    <string name="settings_lyrics_providers_summary">Sözler buralarda aranır. Hangisinin öncelikli olacağını sürükleyerek değiştir.</string>
+    <string name="settings_words_first">Önce kelime kelime olanlar</string>
+    <string name="settings_words_first_summary">Kelime kelime zamanlanmış sözler, alttaki bir kaynaktan gelse bile öne geçer.</string>
+    <string name="settings_reorder">%1$s kaynağını taşı</string>
+    <string name="settings_move_up">Yukarı taşı</string>
+    <string name="settings_move_down">Aşağı taşı</string>
+    <string name="provider_unison_summary">Dinleyiciler elle zamanlar</string>
+    <string name="provider_lrcred_summary">Kelime kelime, kimin söylediğini de bilir</string>
+    <string name="provider_lrclib_summary">En geniş açık arşiv</string>
+    <string name="settings_romanized">Romanize sözler</string>
+    <string name="settings_romanized_summary">Başka alfabelerdeki sözlerin okunuşunu her satırın altında Latin harfleriyle gösterir.</string>
+    <string name="script_japanese">Japonca</string>
+    <string name="script_chinese">Çince</string>
+    <string name="script_korean">Korece</string>
+    <string name="script_cyrillic">Kiril</string>
+    <string name="script_greek">Yunanca</string>
+    <string name="script_arabic">Arapça</string>
+    <string name="script_other">Diğer alfabeler</string>
+</resources>

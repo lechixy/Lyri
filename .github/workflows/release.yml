@@ -1,0 +1,152 @@
+name: Build and Release APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+      - '[0-9]*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing version tag (for example v1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Validate requested tag
+        id: version
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RAW_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Expected a version tag such as v1.0.0 or v1.0.0-beta.1."
+            exit 1
+          fi
+          echo "tag=$RAW_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${RAW_TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build signed release APKs
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lyri-release.keystore
+          REQUIRE_RELEASE_SIGNING: 'true'
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          umask 077
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-configuration-cache --stacktrace
+
+      - name: Verify and prepare APKs
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+          test -n "$APKSIGNER"
+          export APKSIGNER
+          python3 <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import subprocess
+
+          dist = Path('dist')
+          dist.mkdir()
+          expected_abis = {'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64', 'universal'}
+          output = Path('app/build/outputs/apk/release')
+          metadata = json.loads((output / 'output-metadata.json').read_text())
+          seen = set()
+          release_certificates = set()
+          for element in metadata['elements']:
+              if element['versionName'] != os.environ['RELEASE_VERSION']:
+                  raise RuntimeError('APK versionName does not match the tag')
+              filters = element.get('filters', [])
+              abi = next((f['value'] for f in filters if f['filterType'] == 'ABI'), 'universal')
+              if abi not in expected_abis or abi in seen:
+                  raise RuntimeError(f'Unexpected or duplicate ABI: {abi}')
+              seen.add(abi)
+              apk = output / element['outputFile']
+              result = subprocess.run(
+                  [os.environ['APKSIGNER'], 'verify', '--verbose', '--print-certs', str(apk)],
+                  check=True, capture_output=True, text=True,
+              )
+              if 'CN=Android Debug' in result.stdout:
+                  raise RuntimeError('Release APK is signed with a debug certificate')
+              digests = tuple(line for line in result.stdout.splitlines()
+                              if 'certificate SHA-256 digest:' in line)
+              if not digests:
+                  raise RuntimeError('Missing release signing certificate')
+              release_certificates.add(digests)
+              target = dist / f'lyri_{os.environ["RELEASE_VERSION"]}_{abi}_release.apk'
+              shutil.copyfile(apk, target)
+              print(target.name)
+          if seen != expected_abis:
+              raise RuntimeError(f'Missing release APKs for: {expected_abis - seen}')
+          if len(release_certificates) != 1:
+              raise RuntimeError('Release APKs must share one signing certificate')
+          with (dist / 'sha256sums.txt').open('w', newline='\n') as checksums:
+              for apk in sorted(dist.glob('*_release.apk')):
+                  checksums.write(f'{hashlib.sha256(apk.read_bytes()).hexdigest()}  {apk.name}\n')
+          PY
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/lyri-release.keystore"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          prerelease: ${{ contains(steps.version.outputs.version, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*_release.apk
+            dist/sha256sums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

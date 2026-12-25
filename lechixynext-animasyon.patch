@@ -1,0 +1,433 @@
+diff --git a/scripts/build-lyrics-preview.cjs b/scripts/build-lyrics-preview.cjs
+index fa59b85..512b257 100644
+--- a/scripts/build-lyrics-preview.cjs
++++ b/scripts/build-lyrics-preview.cjs
+@@ -59,6 +59,7 @@ const classicSamples = {
+ };
+ 
+ compileLyricsModule("lyricEmphasis");
++compileLyricsModule("lyricBursts");
+ const { themes, aliases, getPlainLyricEmphasis } = loadLyricsModule("lyricEmphasis");
+ const { lyricThemes, expandedLyricThemes: nestedExpansion } = loadLyricsModule("lyricThemes");
+ const expansion = nestedExpansion ?? (moduleSources.lyricExpansion && loadLyricsModule("lyricExpansion").expandedLyricThemes) ?? {};
+diff --git a/scripts/lyrics-preview-template.html b/scripts/lyrics-preview-template.html
+index ed4159e..7d15da4 100644
+--- a/scripts/lyrics-preview-template.html
++++ b/scripts/lyrics-preview-template.html
+@@ -160,6 +160,7 @@ function lyricsModule(name) {
+     return exports;
+ }
+ const { getPlainLyricEmphasis, prepareLyricEmphasis, getLyricTheme } = lyricsModule("lyricEmphasis");
++const { LyricBursts } = lyricsModule("lyricBursts");
+ const results = document.querySelector("#results");
+ const filter = document.querySelector("#filter");
+ const motion = document.querySelector("#motion");
+@@ -455,11 +456,10 @@ let activeLayer;
+ let activeDemo;
+ let demoStart;
+ let lastBurst;
++const bursts = new LyricBursts();
+ 
+ function clearCue() {
+-    if (!activeLayer) return;
+-    delete activeLayer.dataset.emphasisActive;
+-    delete activeLayer.dataset.emphasisBurst;
++    bursts.release();
+     activeLayer = undefined;
+ }
+ 
+@@ -494,14 +494,10 @@ function playDemo(now) {
+         if (cue) {
+             activeLayer = cue.layer;
+             const remaining = cue.endMs - elapsed;
+-            activeLayer.style.setProperty("--meaning-onset-time", Math.min(185, remaining * .48) + "ms");
+-            activeLayer.dataset.emphasisActive = "true";
+-            if (cue.particles && !reducedMotion.matches && remaining >= timing.minimumBurstMs
+-                && elapsed - cue.startMs < 140 && elapsed - lastBurst >= timing.minimumBurstSpacingMs) {
+-                lastBurst = elapsed;
+-                activeLayer.style.setProperty("--meaning-burst-time", Math.min(740, remaining * .94) + "ms");
+-                activeLayer.dataset.emphasisBurst = "true";
+-            }
++            const canBurst = cue.particles && !reducedMotion.matches && remaining >= timing.minimumBurstMs
++                && elapsed - cue.startMs < 140 && elapsed - lastBurst >= timing.minimumBurstSpacingMs;
++            if (canBurst) lastBurst = elapsed;
++            bursts.light(activeLayer, remaining, canBurst);
+         }
+     }
+     demoFrame = window.requestAnimationFrame(playDemo);
+diff --git a/src/components/activity/SpotifyLyrics.module.scss b/src/components/activity/SpotifyLyrics.module.scss
+index ed561c3..570314b 100644
+--- a/src/components/activity/SpotifyLyrics.module.scss
++++ b/src/components/activity/SpotifyLyrics.module.scss
+@@ -199,9 +199,12 @@
+     .timed[data-following="true"]:not(:focus-visible) .line {
+         transition: opacity 250ms ease, color 240ms ease, filter 240ms ease;
+ 
+-        &:not([aria-current="true"])[data-distance="1"] { filter: blur(0.55px); }
+-        &:not([aria-current="true"])[data-distance="2"] { filter: blur(1.15px); }
+-        &:not([aria-current="true"])[data-distance="3"] { filter: blur(1.9px); }
++        // A line whose last burst still plays stays sharp until it is over.
++        &:not([aria-current="true"], :has([data-emphasis-leaving="true"])) {
++            &[data-distance="1"] { filter: blur(0.55px); }
++            &[data-distance="2"] { filter: blur(1.15px); }
++            &[data-distance="3"] { filter: blur(1.9px); }
++        }
+     }
+ }
+ 
+@@ -211,23 +214,27 @@
+ 
+ // The karaoke fill. lyricSweep.ts moves one front across the whole line and writes how far it has reached
+ // into each word (--reach, px); the fill fades over a wide soft edge behind that front. Before the script has
+-// measured a word, the word's own progress stands in.
+-.line[aria-current="true"] {
++// measured a word, the word's own progress stands in. A themed word keeps its fill until its colours have faded.
++.line[aria-current="true"],
++.emphasis[data-emphasis-leaving="true"] {
+     --soft-edge: 1.1em;
+ }
+ 
+-.line[aria-current="true"] .word {
++.line[aria-current="true"] .word,
++.emphasis[data-emphasis-leaving="true"] .word {
+     --unlit-from: var(--reach, calc(var(--word-progress) * (100% + var(--soft-edge))));
+     --lit-to: calc(var(--unlit-from) - var(--soft-edge));
+ }
+ 
+ // A held word's letters each take the part of the front that has reached them.
+-.line[aria-current="true"] .letter {
++.line[aria-current="true"] .letter,
++.emphasis[data-emphasis-leaving="true"] .letter {
+     --unlit-from: calc(var(--reach, -999px) - var(--letter-x, 0px));
+     --lit-to: calc(var(--unlit-from) - var(--soft-edge));
+ }
+ 
+-.line[aria-current="true"] :is(.word, .letter) {
++.line[aria-current="true"] :is(.word, .letter),
++.emphasis[data-emphasis-leaving="true"] :is(.word, .letter) {
+     --fill-direction: to right;
+     background-image: linear-gradient(var(--fill-direction),
+         var(--meaning-lit-start, #fff) 0%,
+@@ -239,7 +246,8 @@
+     text-shadow: none;
+ }
+ 
+-.line[aria-current="true"] :is(.word, .letter):dir(rtl) { --fill-direction: to left; }
++.line[aria-current="true"] :is(.word, .letter):dir(rtl),
++.emphasis[data-emphasis-leaving="true"] :is(.word, .letter):dir(rtl) { --fill-direction: to left; }
+ 
+ // Every word rises a little as the fill reaches it and stays up while its line is sung, easing out over at
+ // least 1.1s (longer for a longer word). When the line ends, the words settle back down. Words stay inline, so
+@@ -305,7 +313,8 @@
+ .emphasis {
+     position: relative;
+     --lyrics-emphasis-level: 0;
+-    transition: --lyrics-emphasis-level 150ms ease-out;
++    // How a word lets go of its colours; utils/lyricBursts.ts waits for it.
++    transition: --lyrics-emphasis-level 450ms ease-out;
+ }
+ 
+ .emphasis,
+@@ -320,6 +329,14 @@
+     --meaning-unsung: color-mix(in oklab, #a9adbd, var(--meaning-end) calc(var(--lyrics-emphasis-level) * 26%));
+ }
+ 
++// The line is over before its last themed word has faded: the colours sink into the resting line's.
++.line:not([aria-current="true"]) .emphasis[data-emphasis-leaving="true"] {
++    --meaning-lit-start: color-mix(in oklab, #c4c7d4, var(--meaning-start) calc(var(--lyrics-emphasis-level) * 100%));
++    --meaning-lit-end: color-mix(in oklab, #c4c7d4, var(--meaning-end) calc(var(--lyrics-emphasis-level) * 100%));
++    --meaning-lit-middle: color-mix(in oklab, #c4c7d4, var(--meaning-midpoint) calc(var(--lyrics-emphasis-level) * 100%));
++    --meaning-unsung: #c4c7d4;
++}
++
+ .line[aria-current="true"] .emphasis[data-emphasis-active="true"] {
+     --lyrics-emphasis-level: 1;
+     transition-duration: var(--meaning-onset-time, 120ms);
+@@ -340,7 +357,7 @@
+     --meaning-lit-end: var(--meaning-end);
+ }
+ 
+-:where(.staticEmphasis, .line[aria-current="true"] .emphasisText[data-word-timed="false"]) .effectText {
++:where(.staticEmphasis, :is(.line[aria-current="true"], .emphasis[data-emphasis-leaving="true"]) .emphasisText[data-word-timed="false"]) .effectText {
+     background-image: linear-gradient(112deg, var(--meaning-lit-start) 10%, var(--meaning-lit-middle), var(--meaning-lit-end) 92%);
+     background-clip: text;
+     color: transparent;
+@@ -516,7 +533,8 @@
+     }
+ }
+ 
+-:where(.panel:not([data-word-preview="true"]) .line[aria-current="true"] .emphasis[data-emphasis-burst="true"],
++// A burst belongs to its word, not to the sung line, so it plays to its end when the line is over.
++:where(.panel:not([data-word-preview="true"]) .emphasis[data-emphasis-burst="true"],
+     .panel:not([data-word-preview="true"]) .line[aria-current="true"] .emphasis[data-symbol-motion="connector"][data-emphasis-active="true"],
+     .effectWord[data-word-preview="true"]) > .emphasisSymbols {
+     &::before {
+@@ -792,7 +810,7 @@
+     &::before, &::after { animation-name: lyric-wave; }
+ }
+ 
+-:where(.panel:not([data-word-preview="true"]) .line[aria-current="true"])
++:where(.panel:not([data-word-preview="true"]))
+     [data-symbol-motion="mirage"][data-emphasis-burst="true"] :is(.word, .letter, .emphasisText[data-word-timed="false"] .effectText),
+ :where([data-symbol-motion="mirage"]) .effectWord[data-word-preview="true"] .effectText {
+     background-size: 112% 100%;
+@@ -808,7 +826,7 @@
+     display: inline-block;
+ }
+ 
+-:where(.staticEmphasis, .line[aria-current="true"] .emphasisText[data-word-timed="false"]) .effectText:has(.shard) {
++:where(.staticEmphasis, :is(.line[aria-current="true"], .emphasis[data-emphasis-leaving="true"]) .emphasisText[data-word-timed="false"]) .effectText:has(.shard) {
+     background-image: none;
+     color: inherit;
+ 
+@@ -2116,12 +2134,12 @@
+     .controls, .dots, .gap[data-active="true"] .dots, .line[aria-current="true"] .letter { transform: none; }
+     .line[aria-current="true"] :is(.word, .accentWord) { top: 0; }
+     .dots i { scale: 1; }
+-    .line[aria-current="true"] .emphasis,
++    .emphasis,
+     .line[aria-current="true"] .emphasis[data-emphasis-active="true"] { transition: none; }
+     .line[aria-current="true"] .letter,
+     .line[aria-current="true"] .emphasis .letter { filter: none; }
+     .emphasisSymbols { display: none; }
+-    :where(.panel:not([data-word-preview="true"]) .line[aria-current="true"])
++    :where(.panel:not([data-word-preview="true"]))
+         [data-symbol-motion="mirage"][data-emphasis-burst="true"] :is(.word, .letter, .emphasisText[data-word-timed="false"] .effectText),
+     :where([data-symbol-motion="mirage"]) .effectWord[data-word-preview="true"] .effectText { animation: none; }
+     .effectWord[data-word-preview="true"] { animation: none; --lyrics-emphasis-level: 1; }
+@@ -2130,6 +2148,7 @@
+ @media (forced-colors: active) {
+     .line { opacity: 1; }
+     .line[aria-current="true"] :is(.word, .letter) { color: Highlight; background: none; }
++    .line:not([aria-current="true"]) .emphasis[data-emphasis-leaving="true"] :is(.word, .letter, .shard, .effectText) { color: inherit; background: none; }
+     :where(.staticEmphasis, .line[aria-current="true"] .emphasisText[data-word-timed="false"]) .effectText,
+     .effectWord[data-word-preview="true"] .effectText,
+     .effectWord[data-word-preview="true"] .effectText :is(.word, .letter) {
+diff --git a/src/components/activity/SpotifyLyrics.tsx b/src/components/activity/SpotifyLyrics.tsx
+index f50f527..731babb 100644
+--- a/src/components/activity/SpotifyLyrics.tsx
++++ b/src/components/activity/SpotifyLyrics.tsx
+@@ -6,6 +6,7 @@ import {
+     PiCircleFill, PiCornersInFill, PiCornersOutFill, PiCubeFocusFill, PiDropHalfFill, PiImageSquareFill, PiQuotesFill, PiSparkleFill,
+ } from "react-icons/pi";
+ import type { ApiRespond } from "utils/types";
++import { LyricBursts } from "utils/lyricBursts";
+ import { getPlainLyricEmphasis, prepareLyricEmphasis, splitLyricEffectWords } from "utils/lyricEmphasis";
+ import {
+     fetchLyrics, findLyricLine, getPlaybackElapsed, lyricDisplayEnd, lyricParticleSpeed, lyricRows, LyricsRateLimit, readCachedLyrics,
+@@ -411,6 +412,7 @@ function TimedLyrics({ lines, playback: { start, end }, present, onParticleTimin
+     const followButton = useRef<HTMLButtonElement>(null);
+     const scrollAnimation = useRef<{ stop(): void } | null>(null);
+     const rowLag = useRef(new RowLag());
++    const bursts = useRef(new LyricBursts());
+     const manualTimer = useRef<number | undefined>(undefined);
+     const expectedScroll = useRef(0);
+     const currentFocus = useRef(0);
+@@ -484,30 +486,19 @@ function TimedLyrics({ lines, playback: { start, end }, present, onParticleTimin
+         let lastFrame = performance.now();
+         // The measured fill of the sung line, until the line or the layout changes.
+         let sweep: { row: HTMLElement; strips: SweepStrip[] } | null = null;
+-        let emphasisElement: HTMLElement | null = null;
+         let emphasisRow = -1;
+         let emphasisIndex = -1;
+         let lastBurstTime = -Infinity;
+ 
+-        const showEmphasis = (rowIndex: number, cueIndex: number, remainingMs = 0, burstMs = 0) => {
++        const showEmphasis = (rowIndex: number, cueIndex: number, remainingMs = 0, burst = false) => {
+             if (rowIndex === emphasisRow && cueIndex === emphasisIndex) return;
+-            if (emphasisElement) {
+-                delete emphasisElement.dataset.emphasisActive;
+-                delete emphasisElement.dataset.emphasisBurst;
+-            }
+             emphasisRow = rowIndex;
+             emphasisIndex = cueIndex;
+-            emphasisElement = cueIndex >= 0
++            const element = cueIndex >= 0
+                 ? list.current?.children[rowIndex]?.querySelector<HTMLElement>(`[data-emphasis-index="${cueIndex}"]`) ?? null
+                 : null;
+-            if (emphasisElement) {
+-                emphasisElement.style.setProperty("--meaning-onset-time", `${Math.min(185, remainingMs * 0.48)}ms`);
+-                emphasisElement.dataset.emphasisActive = "true";
+-                if (burstMs) {
+-                    emphasisElement.style.setProperty("--meaning-burst-time", `${burstMs}ms`);
+-                    emphasisElement.dataset.emphasisBurst = "true";
+-                }
+-            }
++            if (element) bursts.current.light(element, remainingMs, burst);
++            else bursts.current.release();
+         };
+ 
+         const update = (immediate = false) => {
+@@ -550,7 +541,7 @@ function TimedLyrics({ lines, playback: { start, end }, present, onParticleTimin
+                     const canBurst = cue.particles && !reduceMotion && remaining >= minimumBurstMs && elapsed - cue.startMs < 140
+                         && (now < lastBurstTime || now - lastBurstTime >= minimumBurstSpacingMs);
+                     if (canBurst) lastBurstTime = now;
+-                    showEmphasis(current, cueIndex, remaining, canBurst ? Math.min(740, remaining * 0.94) : 0);
++                    showEmphasis(current, cueIndex, remaining, Boolean(canBurst));
+                 }
+             } else {
+                 showEmphasis(-1, -1);
+diff --git a/src/components/activity/TunnelLyrics.tsx b/src/components/activity/TunnelLyrics.tsx
+index 6c39566..bd64d54 100644
+--- a/src/components/activity/TunnelLyrics.tsx
++++ b/src/components/activity/TunnelLyrics.tsx
+@@ -1,5 +1,6 @@
+ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+ import { useReducedMotion } from "motion/react";
++import { LyricBursts } from "utils/lyricBursts";
+ import { prepareLyricEmphasis } from "utils/lyricEmphasis";
+ import { getPlaybackElapsed, splitBackingVocals, type LyricLine, type LyricWord } from "utils/lyrics";
+ import type { ApiRespond } from "utils/types";
+@@ -665,26 +666,21 @@ export function TunnelLyrics({ lines, playback, albumArt, backdrop: backdropMode
+             if (x <= 0 || y <= 0) return null;
+             return { x, y, covered: Math.min(1, (x * y) / Math.max(1, box.width * box.height)) };
+         };
+-        let activeCue: HTMLElement | null = null;
++        const bursts = new LyricBursts();
+         let activeCueUnit = -1;
+ 
+         const showCue = (index: number, now: number) => {
+             if (index === activeCueUnit) return;
+-            if (activeCue) {
+-                delete activeCue.dataset.emphasisActive;
+-                delete activeCue.dataset.emphasisBurst;
+-            }
+             activeCueUnit = index;
+-            activeCue = index >= 0 ? items.current[index]?.querySelector<HTMLElement>(`.${lyricStyles.emphasis}`) ?? null : null;
++            const element = index >= 0 ? items.current[index]?.querySelector<HTMLElement>(`.${lyricStyles.emphasis}`) ?? null : null;
+             const cue = units[index]?.cue;
+-            if (!activeCue || !cue) return;
+-            const remaining = cue.endMs - now;
+-            activeCue.style.setProperty("--meaning-onset-time", `${Math.min(185, remaining * 0.48)}ms`);
+-            activeCue.dataset.emphasisActive = "true";
+-            if (cue.particles && !reduceMotion && remaining >= MINIMUM_BURST_MS && now - cue.startMs < 140) {
+-                activeCue.style.setProperty("--meaning-burst-time", `${Math.min(740, remaining * 0.94)}ms`);
+-                activeCue.dataset.emphasisBurst = "true";
++            if (!element || !cue) {
++                bursts.release();
++                return;
+             }
++            const remaining = cue.endMs - now;
++            bursts.light(element, remaining,
++                cue.particles && !reduceMotion && remaining >= MINIMUM_BURST_MS && now - cue.startMs < 140);
+         };
+ 
+         const draw = (time: number) => {
+@@ -894,6 +890,7 @@ export function TunnelLyrics({ lines, playback, albumArt, backdrop: backdropMode
+                 const item = items.current[index];
+                 if (item) {
+                     item.hidden = true;
++                    bursts.forget(item);
+                     clearOf.delete(item);
+                 }
+             }
+@@ -915,7 +912,9 @@ export function TunnelLyrics({ lines, playback, albumArt, backdrop: backdropMode
+             // A restarted loop starts from an empty stage, so no word stays frozen where this one left it.
+             for (const index of shown) {
+                 const item = items.current[index];
+-                if (item) item.hidden = true;
++                if (!item) continue;
++                item.hidden = true;
++                bursts.forget(item);
+             }
+         };
+     }, [units, reduceMotion, backdropMode]);
+diff --git a/src/components/activity/_lyricLetters.scss b/src/components/activity/_lyricLetters.scss
+index 34b23e7..e3cdd5b 100644
+--- a/src/components/activity/_lyricLetters.scss
++++ b/src/components/activity/_lyricLetters.scss
+@@ -14,7 +14,7 @@
+ // The app reads values that are sums of these times a number, so keep to `calc(a + b * var(--letter-…))`.
+ 
+ @mixin letters($name, $extra: 0ms, $delay: 0ms, $origin: 50% 85%) {
+-    .line[aria-current="true"] [data-letter-motion="#{$name}"][data-emphasis-burst="true"] :is(.letter, .shard),
++    .line [data-letter-motion="#{$name}"][data-emphasis-burst="true"] :is(.letter, .shard),
+     [data-letter-motion="#{$name}"] .effectWord[data-word-preview="true"] :is(.letter, .shard) {
+         animation: lyric-letters-#{$name} calc(var(--meaning-burst-time, 700ms) + var(--letter-extra, #{$extra})) $delay both;
+         transform-origin: $origin;
+@@ -270,6 +270,6 @@ $blast: cubic-bezier(0.1, 0.8, 0.25, 1);
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-    .line[aria-current="true"] [data-letter-motion][data-emphasis-burst="true"][data-emphasis-burst] :is(.letter, .shard),
++    .line [data-letter-motion][data-emphasis-burst="true"][data-emphasis-burst] :is(.letter, .shard),
+     [data-letter-motion][data-letter-motion] .effectWord[data-word-preview="true"] :is(.letter, .shard) { animation: none; }
+ }
+diff --git a/src/utils/lyricBursts.ts b/src/utils/lyricBursts.ts
+new file mode 100644
+index 0000000..81cd481
+--- /dev/null
++++ b/src/utils/lyricBursts.ts
+@@ -0,0 +1,72 @@
++// How a themed word lights up, bursts and lets go again. Shared by the list and tunnel lyric views and the preview page.
++// A burst always plays to its end and the colours fade out softly, also when the song has moved on to the next word or line.
++// SpotifyLyrics.module.scss draws what these attributes say:
++//   data-emphasis-active    the word is being sung: its colours light up
++//   data-emphasis-burst     its symbols and letters move
++//   data-emphasis-leaving   it is over, but its colours still fade or its burst still plays
++
++const shortestBurstMs = 620;
++const longestBurstMs = 740;
++/** How long after its duration a burst may still move: some letters and drawings start later or take longer. */
++const burstTailMs = 800;
++/** A little longer than the fade of --lyrics-emphasis-level in the stylesheet. */
++const releaseMs = 500;
++
++/** How long the burst of a word with `remainingMs` left lasts. A short word's burst plays on under the next words. */
++export function burstDuration(remainingMs: number) {
++    return Math.min(longestBurstMs, Math.max(shortestBurstMs, remainingMs * 0.94));
++}
++
++export class LyricBursts {
++    private lit: HTMLElement | null = null;
++    private readonly burstEnds = new Map<HTMLElement, number>();
++    private readonly timers = new Map<HTMLElement, number>();
++
++    /** Lights `element` up for the `remainingMs` it is still sung, with a burst if `burst`, and lets the last one go. */
++    light(element: HTMLElement, remainingMs: number, burst: boolean) {
++        if (this.lit !== element) this.release();
++        this.lit = element;
++        window.clearTimeout(this.timers.get(element));
++        this.timers.delete(element);
++        delete element.dataset.emphasisLeaving;
++        element.style.setProperty("--meaning-onset-time", `${Math.min(185, remainingMs * 0.48)}ms`);
++        element.dataset.emphasisActive = "true";
++        if (!burst) return;
++        if (element.dataset.emphasisBurst) {
++            // Sung again while its last burst still plays: start over.
++            delete element.dataset.emphasisBurst;
++            void element.offsetWidth;
++        }
++        const duration = burstDuration(remainingMs);
++        element.style.setProperty("--meaning-burst-time", `${duration}ms`);
++        element.dataset.emphasisBurst = "true";
++        this.burstEnds.set(element, performance.now() + duration + burstTailMs);
++    }
++
++    /** The lit word is over: its colours fade and its burst plays out. */
++    release() {
++        const element = this.lit;
++        if (!element) return;
++        this.lit = null;
++        delete element.dataset.emphasisActive;
++        element.dataset.emphasisLeaving = "true";
++        const wait = Math.max(releaseMs, (this.burstEnds.get(element) ?? 0) - performance.now());
++        this.timers.set(element, window.setTimeout(() => this.reset(element), wait));
++    }
++
++    /** Ends at once whatever still plays inside `root`, which is no longer shown. */
++    forget(root: HTMLElement) {
++        if (this.lit && root.contains(this.lit)) this.release();
++        for (const element of [...this.timers.keys()]) {
++            if (root.contains(element)) this.reset(element);
++        }
++    }
++
++    private reset(element: HTMLElement) {
++        window.clearTimeout(this.timers.get(element));
++        this.timers.delete(element);
++        this.burstEnds.delete(element);
++        delete element.dataset.emphasisLeaving;
++        delete element.dataset.emphasisBurst;
++    }
++}

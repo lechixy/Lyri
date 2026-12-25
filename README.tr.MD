@@ -1,0 +1,105 @@
+<p align="center">
+  <img width="65%" alt="Lyri afişi" src=".github/assets/banner.webp">
+</p>
+
+<p align="center">
+  Ne çalarsan çal, müzikle birlikte hareket eden şarkı sözleri 💜<br>
+  Yerel Material 3 tasarım. Kelime kelime, temalı ve animasyonlu. Telefon ve tablet için.
+</p>
+
+<p align="center">
+  <a href="README.MD">English</a> • <strong>Türkçe</strong>
+</p>
+
+<p align="center">
+  <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11 veya üzeri"></a>
+  <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/v/release/lechixy/Lyri?style=flat-square&amp;include_prereleases&amp;label=release" alt="Ön sürümler dahil son GitHub sürümü"></a>
+  <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/downloads/lechixy/Lyri/total?style=flat-square" alt="GitHub indirmeleri"></a>
+  <a href="https://github.com/lechixy/Lyri/issues"><img src="https://img.shields.io/github/issues/lechixy/Lyri?style=flat-square" alt="Açık issue sayısı"></a>
+</p>
+
+<p align="center">
+  <a href="#kurulum">İndir</a> •
+  <a href="#özellikler">Özellikler</a> •
+  <a href="#ekran-görüntüleri">Ekran görüntüleri</a> •
+  <a href="#katkıda-bulunma">Katkıda bulun</a>
+</p>
+
+<p align="center">
+  <a href=".github/assets/demo.mp4"><img width="90%" alt="Tablette animasyonlu sözler gösteren Lyri" src=".github/assets/demo.webp"></a><br>
+  <sub>Videonun tamamı için dokun. Şarkı ve sözleri bu tanıtım için yazıldı.</sub>
+</p>
+
+## Neden Lyri?
+
+Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e getirir. Cihazındaki herhangi bir müzik uygulamasında çalan şarkıyı takip eder ve sözlerini zamanında gösterir. *Ateş*, *ay* veya *kalp* gibi kelimeler kendi teması, renkleri ve hareketiyle canlanır. Hesap yok, giriş yok, geçmen gereken yeni bir oynatıcı yok.
+
+## Özellikler
+
+- **Her müzik uygulamasını takip et:** Lyri çalan şarkıyı müzik uygulamalarının medya kontrollerinden öğrenir. Hangilerini takip edeceğini sen seçersin.
+- **Kelime kelime eşlik et:** sözler sesle birlikte dolar, geri vokaller kendi satırında, ikinci şarkıcının satırları karşı tarafta durur.
+- **Kelimelerin canlanışını izle:** Türkçe ve İngilizce 400'den fazla kelime teması; her birinin kendi renkleri, sembolleri ve harf hareketleri var.
+- **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm.
+- **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler.
+- **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin.
+- **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde küçük bir kart.
+- **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
+- **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.
+- **Dilini seç:** Türkçe ve İngilizce, sistem dilini takip etme seçeneğiyle.
+
+Sözler topluluk servislerinden gelir; bu yüzden bazı şarkıların sözü olmayabilir veya yalnızca satır zamanı bulunabilir.
+
+## Ekran görüntüleri
+
+### Telefon
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src=".github/assets/phone_1.webp" alt="telefonda temalı kelimelerle sözler" width="240"><br><strong>Kendi hayatı olan kelimeler</strong></td>
+    <td align="center" width="33%"><img src=".github/assets/phone_2.webp" alt="telefonda tünel görünümü" width="240"><br><strong>Tünel görünümü</strong></td>
+    <td align="center" width="33%"><img src=".github/assets/phone_3.webp" alt="telefonda kelime temaları kütüphanesi" width="240"><br><strong>Tema kütüphanen</strong></td>
+  </tr>
+</table>
+
+### Tablet
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src=".github/assets/tablet_1.webp" alt="tablette iki şarkıcı ve romanize sözler" width="480"><br><strong>İki şarkıcı ve romanize sözler</strong></td>
+    <td align="center" width="50%"><img src=".github/assets/tablet_2.webp" alt="tablette şarkı bilgileriyle Şimdi Çalıyor sayfası" width="480"><br><strong>Şarkının yanında sözleri</strong></td>
+  </tr>
+</table>
+
+## Kurulum
+
+**Android 11 (API 30) veya üzeri gerekir.** Paket kimliği: `com.lechixy.lyri`.
+
+<p align="center">
+  <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/badge/Download-GitHub-181717?style=for-the-badge&amp;logo=github" alt="GitHub Releases'tan indir"></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.lechixy.lyri%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Flechixy%2FLyri%22%2C%22author%22%3A%22lechixy%22%2C%22name%22%3A%22Lyri%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22_release%5C%5C%5C%5C.apk%24%5C%22%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D"><img src="https://img.shields.io/badge/Add%20to-Obtainium-079AA6?style=for-the-badge" alt="Lyri'yi Obtainium'a ekle"></a>
+</p>
+
+İlk açılışta Lyri **bildirim erişimi** ister. Android, bir müzik uygulamasında hangi şarkının çaldığını görmek için başka yol sunmaz; ayrıntılar [Gizlilik](#gizlilik) bölümünde.
+
+- **Obtainium:** yukarıdaki rozete dokunup içe aktarmayı onayla; güncellemeleri de oradan alırsın.
+- **GitHub:** [Releases](https://github.com/lechixy/Lyri/releases) sayfasından cihazına uygun APK'yı indir. Çoğu güncel telefon için `arm64-v8a`, emin değilsen **universal**. APK'nın SHA-256 değerini `sha256sums.txt` ile karşılaştırabilirsin.
+
+Android, dosyadan kurulan uygulamalarda bildirim erişimini engelleyebilir. Anahtar griyse sistem ayarlarında Lyri'nin uygulama bilgilerini aç, köşedeki menüden **Kısıtlanmış ayarlara izin ver** seçeneğine dokun.
+
+Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `./gradlew assembleDebug` çalıştır (Windows'ta `gradlew.bat`). API anahtarı gerekmez.
+
+## Gizlilik
+
+- Lyri bildirim erişimini yalnızca müzik uygulamalarının medya kontrollerine ulaşmak için kullanır. Bildirimlerinin içeriğini okumaz.
+- Söz bulmak için şarkının adını ve sanatçısını, servis alıyorsa albümünü ve süresini açık olan söz kaynaklarına gönderir; söz yazarları için [MusicBrainz](https://musicbrainz.org)'e sorabilir.
+- Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar.
+- Ayarların, kütüphanen ve bulunan sözler cihazında kalır. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
+- Sözler sahiplerine aittir ve her şarkının altında adı yazan servisten gelir. Lyri bu servislerle veya herhangi bir müzik uygulamasıyla bağlantılı değildir.
+
+## Katkıda bulunma
+
+Hata bildirimleri, çeviriler ve kod katkıları memnuniyetle karşılanır. Hata veya büyük bir değişiklik için önce [issue](https://github.com/lechixy/Lyri/issues) aç, pull request'ten önce `./gradlew testDebugUnitTest` çalıştır. Ortak belge metni değişirse Türkçe ve İngilizce sürümü birlikte güncelle.
+
+Kelime temaları lechixy.dev ile ortaktır; `lyric-themes.json` ve `lyric-motions.json` üretilen dosyalardır, onlar için önerini issue olarak yaz.
+
+Sık sorulanlar ve kullanılan kütüphaneler için [İngilizce README](README.MD) dosyasına bak.
