@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF7FBE?style=flat-square" alt="Lisans: MIT"></a>
   <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11 veya üzeri"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/v/release/lechixy/Lyri?style=flat-square&amp;include_prereleases&amp;label=release" alt="Ön sürümler dahil son GitHub sürümü"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/downloads/lechixy/Lyri/total?style=flat-square" alt="GitHub indirmeleri"></a>
@@ -98,8 +99,17 @@ Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `
 
 ## Katkıda bulunma
 
-Hata bildirimleri, çeviriler ve kod katkıları memnuniyetle karşılanır. Hata veya büyük bir değişiklik için önce [issue](https://github.com/lechixy/Lyri/issues) aç, pull request'ten önce `./gradlew testDebugUnitTest` çalıştır. Ortak belge metni değişirse Türkçe ve İngilizce sürümü birlikte güncelle.
+Hata bildirimleri, özellik önerileri, çeviriler ve kod katkıları memnuniyetle karşılanır.
+
+- Pull request açmadan önce [katkı rehberini](.github/CONTRIBUTING.md) oku.
+- Hata bildirmek veya özellik önermek için [issue şablonlarını](https://github.com/lechixy/Lyri/issues/new/choose) kullan.
+- Projeye katılırken [davranış kurallarına](.github/CODE_OF_CONDUCT.md) uy.
+- Güvenlik açığı şüpheni [güvenlik politikasındaki](.github/SECURITY.md) gibi gizli olarak bildir.
 
 Kelime temaları lechixy.dev ile ortaktır; `lyric-themes.json` ve `lyric-motions.json` üretilen dosyalardır, onlar için önerini issue olarak yaz.
 
 Sık sorulanlar ve kullanılan kütüphaneler için [İngilizce README](README.MD) dosyasına bak.
+
+## Lisans
+
+Lyri, [MIT Lisansı](LICENSE) ile sunulur.

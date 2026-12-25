@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF7FBE?style=flat-square" alt="License: MIT"></a>
   <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11 or newer"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/v/release/lechixy/Lyri?style=flat-square&amp;include_prereleases&amp;label=release" alt="Latest GitHub release, including prereleases"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/downloads/lechixy/Lyri/total?style=flat-square" alt="GitHub downloads"></a>
@@ -120,7 +121,12 @@ On Windows, use `gradlew.bat assembleDebug`. APKs are written to `app/build/outp
 
 ## Contributing
 
-Bug reports, translations, and code contributions are welcome. Open an [issue](https://github.com/lechixy/Lyri/issues) for a bug or a larger change first, and run `./gradlew testDebugUnitTest` before a pull request. When shared documentation changes, update the English and Turkish text where both versions cover it.
+Bug reports, feature requests, translations, and code contributions are welcome.
+
+- Read the [contributing guide](.github/CONTRIBUTING.md) before opening a pull request.
+- Use the [issue templates](https://github.com/lechixy/Lyri/issues/new/choose) to report a bug or suggest a feature.
+- Follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md) when participating.
+- Report suspected vulnerabilities privately as described in the [Security Policy](.github/SECURITY.md).
 
 Word themes are shared with lechixy.dev, so `lyric-themes.json` and `lyric-motions.json` are generated files; suggest changes to them in an issue.
 
@@ -162,3 +168,7 @@ Yes, under **Settings › Appearance**. Lyri also follows the system setting tha
 | [kaml](https://github.com/charleskorn/kaml) & [Markwon](https://github.com/noties/Markwon) | YAML lyrics and release notes |
 
 Lyrics come from [Unison](https://unison.betterlyrics.org), [lrc.red](https://lrc.red), and [LRCLIB](https://lrclib.net). For exact versions, see [gradle/libs.versions.toml](gradle/libs.versions.toml). Dependencies retain their respective licenses.
+
+## License
+
+Lyri is available under the [MIT License](LICENSE).
