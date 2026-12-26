@@ -21,6 +21,8 @@
     <string name="settings_source_summary">Music apps and lyrics sources</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme, colours and lyrics</string>
+    <string name="settings_thanks">Thanks to</string>
+    <string name="settings_thanks_elif">App icon, banner design and whole lines</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">App version, source code and changelog</string>
     <string name="settings_back">Back</string>
