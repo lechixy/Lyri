@@ -18,6 +18,11 @@ import com.lechixy.lyri.data.lyrics.LyricsCache
 import com.lechixy.lyri.data.lyrics.UnisonClient
 import com.lechixy.lyri.data.romanize.LyricsRomanizer
 import com.lechixy.lyri.data.romanize.RomanizationSource
+import com.lechixy.lyri.data.timing.LrclibPublisher
+import com.lechixy.lyri.data.timing.LyricsPublisher
+import com.lechixy.lyri.data.translate.LyricsTranslator
+import com.lechixy.lyri.data.translate.MlKitTranslator
+import com.lechixy.lyri.data.translate.TranslationSource
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.data.lyrics.MusicBrainzClient
 import com.lechixy.lyri.data.lyrics.LyricsRepository
@@ -63,6 +68,12 @@ abstract class AppModule {
         @Provides @Singleton fun json(): Json = Json { ignoreUnknownKeys = true }
 
         @Provides @Singleton
+        fun translationSource(settings: SettingsRepository, @ApplicationContext context: Context): TranslationSource =
+            LyricsTranslator(settings.translationLanguage, MlKitTranslator(context))
+
+        @Provides @Singleton fun lyricsPublisher(http: OkHttpClient): LyricsPublisher = LrclibPublisher(http)
+
+        @Provides @Singleton
         fun themeCatalog(@ApplicationContext context: Context): ThemeCatalog = LyricEffects.load(context).catalog
 
         @Provides @Singleton
@@ -72,8 +83,8 @@ abstract class AppModule {
         @Provides @Singleton
         fun nowPlayingSession(
             source: PlaybackSource, lyrics: LyricsSource, time: TimeSource, emphasis: EmphasisSource,
-            credits: CreditsSource, choices: SongChoices, finder: LyricsSearch, romanizer: RomanizationSource,
-        ) = NowPlayingSession(source, lyrics, time, emphasis, credits, choices, finder, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), romanizer)
+            credits: CreditsSource, choices: SongChoices, finder: LyricsSearch, romanizer: RomanizationSource, translator: TranslationSource,
+        ) = NowPlayingSession(source, lyrics, time, emphasis, credits, choices, finder, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), romanizer, translator)
 
         @Provides @Singleton fun okHttp(): OkHttpClient = OkHttpClient()
         @Provides @Singleton fun lrclib(http: OkHttpClient): LrclibClient = LrclibClient(http)

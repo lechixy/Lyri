@@ -20,6 +20,8 @@ data class LyricsOrigin(
     /** Who gave the lyrics to the provider, and their page there. */
     val sharedBy: String? = null,
     val sharerPage: String? = null,
+    /** The user gave them; no provider has a part in it. */
+    val own: Boolean = false,
 )
 
 @Serializable

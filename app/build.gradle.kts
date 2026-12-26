@@ -135,6 +135,9 @@ dependencies {
     implementation(libs.okhttp)
     // Reads kanji for the romanized lyrics; its dictionary adds about 13 MB to the app
     implementation(libs.kuromoji.ipadic)
+    // Translates lyrics on the device
+    implementation(libs.mlkit.language.id)
+    implementation(libs.mlkit.translate)
 
     // Images
     implementation(libs.coil.compose)

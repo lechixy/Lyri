@@ -70,7 +70,12 @@ class NowPlayingSessionTest {
 
     private val romanizer = FakeRomanizer()
 
-    private fun model() = NowPlayingSession(source, lyrics, time, emphasis, credits, choices, finder, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), romanizer)
+    private val translations = MutableStateFlow(emptyMap<String, String>())
+    private val translator = object : com.lechixy.lyri.data.translate.TranslationSource {
+        override fun of(lines: List<String>) = translations
+    }
+
+    private fun model() = NowPlayingSession(source, lyrics, time, emphasis, credits, choices, finder, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), romanizer, translator)
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
@@ -191,6 +196,10 @@ class NowPlayingSessionTest {
         assertEquals(listOf(listOf("君", "夜", "hi")), romanizer.asked.distinct())
         assertEquals("<君>", timed().romanized["君"])
         assertEquals(true, rows === timed().rows)
+        // A translation that comes later joins them.
+        translations.value = mapOf("夜" to "night")
+        runCurrent()
+        assertEquals("<君>" to "night", timed().romanized["君"] to timed().translated["夜"])
         // Turned off in the settings, they go at once.
         romanizer.on.value = false
         advanceTimeBy(101)
@@ -420,6 +429,113 @@ class NowPlayingSessionTest {
         runCurrent()
         assertEquals(null, vm.search.value)
         assertEquals("far", states.playing.words)
+    }
+
+    /** The next song's lyrics are there as it begins, and give way only to others found with its length. */
+    @Test fun theNextSongsLyricsAreLoadedAhead() = runTest(dispatcher) {
+        lyrics.results["T"] = LyricsResult.Loaded(timed("now"))
+        lyrics.results["U"] = LyricsResult.Loaded(timed("early"))
+        val next = TrackInfo("U", "A", null, 0)
+        source.state.value = PlaybackSourceState.Active(track("T").copy(next = next))
+        val states = collect(model())
+        advanceTimeBy(1_000)
+        assertEquals(1, lyrics.calls)
+        advanceTimeBy(PRELOAD_AFTER_MS)
+        assertEquals(2, lyrics.calls)
+        assertEquals("now", states.playing.words)
+        lyrics.delays["U"] = 2_000
+        source.state.value = PlaybackSourceState.Active(track("U"))
+        runCurrent()
+        assertEquals("early", states.playing.words)
+        val shown = states.playing.lyrics
+        advanceTimeBy(3_000)
+        assertEquals(3, lyrics.calls)
+        assertEquals("the same lyrics are not built again", true, (shown as LyricsUiState.Timed).rows === (states.playing.lyrics as LyricsUiState.Timed).rows)
+    }
+
+    @Test fun lyricsLoadedAheadGiveWayToBetterOnesOnly() = runTest(dispatcher) {
+        lyrics.results["T"] = LyricsResult.Loaded(timed("now"))
+        lyrics.results["U"] = LyricsResult.Loaded(timed("early"))
+        source.state.value = PlaybackSourceState.Active(track("T").copy(next = TrackInfo("U", "A", null, 0)))
+        val vm = model()
+        val states = collect(vm)
+        advanceTimeBy(PRELOAD_AFTER_MS + 1_000)
+        lyrics.results["U"] = LyricsResult.Failed("offline")
+        source.state.value = PlaybackSourceState.Active(track("U"))
+        advanceTimeBy(1_000)
+        assertEquals("early", states.playing.words)
+        source.state.value = PlaybackSourceState.Active(track("T"))
+        advanceTimeBy(1_000)
+        lyrics.results["U"] = LyricsResult.Loaded(timed("right"))
+        source.state.value = PlaybackSourceState.Active(track("U"))
+        advanceTimeBy(1_000)
+        assertEquals("right", states.playing.words)
+    }
+
+    @Test fun ownLyricsReplaceThoseFound() = runTest(dispatcher) {
+        lyrics.results["T"] = LyricsResult.Loaded(timed("wrong"))
+        source.state.value = PlaybackSourceState.Active(track("T"))
+        val vm = model()
+        val states = collect(vm)
+        runCurrent()
+        vm.openSearch()
+        runCurrent()
+        assertEquals(false, vm.useOwnLyrics("[ar:Nobody]"))
+        assertEquals("wrong", states.playing.words)
+        assertEquals(true, vm.useOwnLyrics("[00:00.00]mine"))
+        runCurrent()
+        assertEquals(null, vm.search.value)
+        assertEquals("mine", states.playing.words)
+        // Others may take their place again.
+        vm.openSearch()
+        runCurrent()
+        vm.chooseLyrics(null)
+        runCurrent()
+        assertEquals("wrong", states.playing.words)
+    }
+
+    /** The studio's times stay with the user until they say that everyone may have them. */
+    @Test fun aSongIsTimedAndSentOnlyWhenAsked() = runTest(dispatcher) {
+        lyrics.results["T"] = LyricsResult.Loaded(Lyrics.Plain("bir\n\niki"))
+        source.state.value = PlaybackSourceState.Active(track("T"))
+        val vm = model()
+        val states = collect(vm)
+        runCurrent()
+        val sent = ArrayList<String>()
+        var works = false
+        val studio = TimingStudio(vm, { _, draft -> sent += draft.toLrc(); works }, backgroundScope)
+        studio.open()
+        assertEquals(listOf("bir", "iki"), studio.state.value?.draft?.lines)
+        assertEquals(PlaybackCommand.SeekTo(0), source.sent.last())
+        studio.line(1_000)
+        // Closed by accident, it goes on where it was.
+        studio.close()
+        assertEquals(null, studio.state.value)
+        studio.open()
+        assertEquals(PlaybackCommand.SeekTo(1_000), source.sent.last())
+        studio.save()
+        assertEquals(false, studio.state.value?.saved)
+        studio.line(2_000)
+        studio.publish()
+        runCurrent()
+        assertEquals(emptyList<String>(), sent)
+        studio.save()
+        runCurrent()
+        assertEquals(true, studio.state.value?.saved)
+        val shown = states.playing.lyrics as LyricsUiState.Timed
+        assertEquals(listOf(1_000L, 2_000L), shown.rows.filterIsInstance<LyricRow.Line>().map { it.line.startMs })
+        assertEquals(emptyList<String>(), sent)
+        studio.publish()
+        runCurrent()
+        assertEquals(Sending.Failed, studio.state.value?.sending)
+        works = true
+        studio.publish()
+        runCurrent()
+        assertEquals(Sending.Sent, studio.state.value?.sending)
+        // Once is enough.
+        studio.publish()
+        runCurrent()
+        assertEquals(2, sent.size)
     }
 
     /** lrclib finds nothing when the artist is spelled another way, so the title alone is tried too. */

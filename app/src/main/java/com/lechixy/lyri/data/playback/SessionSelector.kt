@@ -2,6 +2,7 @@ package com.lechixy.lyri.data.playback
 
 import android.graphics.Bitmap
 import android.media.session.PlaybackState
+import com.lechixy.lyri.data.lyrics.TrackInfo
 
 /** Plain copy of what a `MediaController` reports, so selection can be tested off-device. */
 data class SessionSnapshot(
@@ -17,6 +18,7 @@ data class SessionSnapshot(
     val artworkUri: String?,
     val artwork: Bitmap? = null,
     val actions: Long = 0L,
+    val next: TrackInfo? = null,
 )
 
 sealed interface PlaybackSourceState {
@@ -47,6 +49,7 @@ object SessionSelector {
             artworkUri = session.artworkUri,
             artwork = session.artwork,
             controls = playbackControls(session.actions),
+            next = session.next,
         )
     }
 

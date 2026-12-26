@@ -47,6 +47,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -168,8 +174,11 @@ private class ListScene(
     val onLine: ((index: Int) -> Unit)?,
     /** How lines in other scripts are read, by their text. */
     val romanized: Map<String, String> = emptyMap(),
+    val translated: Map<String, String> = emptyMap(),
     /** Whether two singers share the song, so that lines leave room at the other's side. */
     val duet: Boolean = false,
+    /** Null where no lines can be picked. */
+    val picks: LinePicks? = null,
 )
 
 /** The share of the width that a line may take in a duet. */
@@ -192,6 +201,9 @@ fun LyricsList(
     /** Moves the song to a time of the lyrics; with it a tap on a line plays the song from there. */
     onSeek: ((Long) -> Unit)? = null,
     romanized: Map<String, String> = emptyMap(),
+    translated: Map<String, String> = emptyMap(),
+    /** With it a long press on a line starts picking lines. */
+    picks: LinePicks? = null,
     /** Shown under the last line. */
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -225,7 +237,7 @@ fun LyricsList(
             seek(rows[index].startMs)
         }
     }
-    val scene = ListScene(themes, palettes, sungColors(accent), leadType(), symbols, director, positionProvider, motionAllowed, particles, onLine, romanized, remember(rows) { rows.isDuet() })
+    val scene = ListScene(themes, palettes, sungColors(accent), leadType(), symbols, director, positionProvider, motionAllowed, particles, onLine, romanized, translated, remember(rows) { rows.isDuet() }, picks)
     // How many scrolls of our own are running; any other scroll is the user's.
     var ownScrolls by remember { mutableIntStateOf(0) }
 
@@ -297,10 +309,10 @@ fun LyricsList(
             if (following) launch { align(focus, immediate = true) }
         }
     }
-    // So does a romanization that comes after the lyrics, which makes the lines above taller.
-    val currentRomanized by rememberUpdatedState(romanized)
+    // So does a romanization or a translation that comes after the lyrics, which makes the lines above taller.
+    val currentNotes by rememberUpdatedState(romanized to translated)
     LaunchedEffect(rows) {
-        snapshotFlow { currentRomanized }.drop(1).collect {
+        snapshotFlow { currentNotes }.drop(1).collect {
             withFrameNanos {}
             if (following) launch { align(focus, immediate = true) }
         }
@@ -324,14 +336,16 @@ fun LyricsList(
     }
     // A scroll by hand hands the list to the user until they tap "Follow lyrics" or leave it alone for a while.
     val touched by remember { derivedStateOf { listState.isScrollInProgress && ownScrolls == 0 } }
-    LaunchedEffect(touched, rows) {
-        if (touched) following = false
+    val picking = picks?.open == true
+    LaunchedEffect(touched, picking, rows) {
+        if (touched || picking) following = false
         else if (!following && tapped == null) {
             delay(RESUME_FOLLOW_MS)
             following = true
         }
     }
 
+    val pickLabel = stringResource(R.string.lyrics_pick)
     val jumpLabel = stringResource(R.string.lyrics_jump)
     BoxWithConstraints(modifier) {
         val viewHeight = maxHeight
@@ -355,7 +369,8 @@ fun LyricsList(
                 val isActive = index == active
                 val replaying = preview?.takeIf { it.row == index }
                 val distance = abs(index - focus)
-                val shownAlpha by animateFloatAsState(rowAlpha(distance, isActive, following), tween(STYLE_TRANSITION_MS), label = "row alpha")
+                val shownAlpha by animateFloatAsState(if (picking) (if (picks.rows.contains(index)) 1f else 0.5f) else rowAlpha(distance, isActive, following), tween(STYLE_TRANSITION_MS), label = "row alpha")
+                val picked = picks != null && index in picks.rows
                 // A line that is over stays sharp until its last effect has played out.
                 var trailing by remember(rows) { mutableStateOf(false) }
                 LaunchedEffect(isActive, rows) {
@@ -376,9 +391,17 @@ fun LyricsList(
                         if (sharp) compositingStrategy = CompositingStrategy.ModulateAlpha
                         renderEffect = if (!sharp && blurSupported && blurPx > 0.1f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
                     }
+                    .drawBehind {
+                        val out = Offset(10.dp.toPx(), 3.dp.toPx())
+                        if (picked) drawRoundRect(accent.copy(alpha = 0.22f), -out, Size(size.width + 2 * out.x, size.height + 2 * out.y), CornerRadius(14.dp.toPx()))
+                    }
                     .semantics(mergeDescendants = true) {
-                        selected = isActive
-                        if (onLine != null && row is LyricRow.Line) onClick(jumpLabel) { onLine(index); true }
+                        selected = if (picking) picked else isActive
+                        if (picks != null && row is LyricRow.Line) {
+                            onLongClick(pickLabel) { picks.toggle(index); true }
+                            if (picking) onClick(pickLabel) { picks.toggle(index); true }
+                        }
+                        if (!picking && onLine != null && row is LyricRow.Line) onClick(jumpLabel) { onLine(index); true }
                     }
                 when (row) {
                     is LyricRow.Line -> LyricLineRow(
@@ -389,7 +412,7 @@ fun LyricsList(
             }
             if (footer != null) item(key = "footer") { footer() }
         }
-        AnimatedVisibility(!following, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 8.dp), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(!following && !picking, Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 8.dp), enter = fadeIn(), exit = fadeOut()) {
             FilledTonalButton(onClick = {
                 // The button stays tappable while it fades out.
                 following = true
@@ -498,16 +521,25 @@ private fun LyricLineRow(
     }
 
     // On the line being sung a themed word replays its effect; any other tap plays the song from the tapped line.
-    fun tap(layer: Int): ((Int) -> Unit)? = scene.onLine?.let { play ->
+    val picks = scene.picks
+    fun tap(layer: Int): ((Int) -> Unit)? = if (picks?.open == true) ({ picks.toggle(index) }) else scene.onLine?.let { play ->
         { effect -> if (isActive && effect >= 0) onEffect(layer, effect) else play(index) }
+    }
+    val haptics = LocalHapticFeedback.current
+    val hold = picks?.let {
+        {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            it.toggle(index)
+        }
     }
     // A second singer's lines stand at the other side, as in a conversation.
     val leadType = remember(scene.type, row) { scene.type.copy(atEnd = row.line.second) }
     val width = Modifier.fillMaxWidth(if (scene.duet) DUET_WIDTH else 1f)
     Column(modifier, horizontalAlignment = if (row.line.second) Alignment.End else Alignment.Start) {
         row.lead?.let { layer ->
-            Voice(layer, scene, leadType, { frame(0) }, width, onTap = tap(0)) { onEffect(0, it) }
-            Romanized(layer.line.text, scene.romanized, leadType, width)
+            Voice(layer, scene, leadType, { frame(0) }, width, onTap = tap(0), hold) { onEffect(0, it) }
+            UnderLine(layer.line.text, scene.romanized, leadType, width)
+            UnderLine(layer.line.text, scene.translated, leadType, width)
         }
         row.backing?.let { layer ->
             val type = remember(leadType) { leadType.backing() }
@@ -518,31 +550,32 @@ private fun LyricLineRow(
                     alpha = 0.78f
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
-                tap(1),
+                tap(1), hold,
             ) { onEffect(1, it) }
-            Romanized(layer.line.text, scene.romanized, type, width)
+            UnderLine(layer.line.text, scene.romanized, type, width)
+            UnderLine(layer.line.text, scene.translated, type, width)
         }
     }
 }
 
 /** How [text] is read, small under it and at the same side; nothing for a text that needs none. */
 @Composable
-internal fun Romanized(text: String, romanized: Map<String, String>, type: SungType, modifier: Modifier = Modifier) {
-    val reading = romanized[text] ?: return
+internal fun UnderLine(text: String, notes: Map<String, String>, type: SungType, modifier: Modifier = Modifier) {
+    val note = notes[text] ?: return
     val rightToLeft = remember(text) { TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length) }
     val size = with(LocalDensity.current) { (type.sizePx * 0.54f).toSp() }
     Text(
-        reading, modifier.padding(top = with(LocalDensity.current) { (type.sizePx * 0.06f).toDp() }),
+        note, modifier.padding(top = with(LocalDensity.current) { (type.sizePx * 0.06f).toDp() }),
         color = LocalContentColor.current.copy(alpha = 0.62f), textAlign = if (type.atEnd != rightToLeft) TextAlign.Right else TextAlign.Left,
         style = lyricTextStyle(size, 560).copy(letterSpacing = 0.em, lineHeight = 1.25.em),
     )
 }
 
 @Composable
-private fun Voice(layer: VocalLayer, scene: ListScene, type: SungType, frame: () -> SungFrame, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)?, onEffect: (Int) -> Unit) {
+private fun Voice(layer: VocalLayer, scene: ListScene, type: SungType, frame: () -> SungFrame, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)?, onHold: (() -> Unit)?, onEffect: (Int) -> Unit) {
     val model = remember(layer, scene.themes) { SungModel(layer.line, layer.cues, layer.effects, scene.themes) }
     val palettes = remember(layer, scene.palettes) { layer.cues.map { scene.palettes[it.theme] } }
-    SungText(model, type, palettes, scene.symbols, frame, modifier, onTap, onEffect)
+    SungText(model, type, palettes, scene.symbols, frame, modifier, onTap, onHold, onEffect)
 }
 
 private val DotsIn = CubicBezierEasing(0.18f, 1.35f, 0.32f, 1f)

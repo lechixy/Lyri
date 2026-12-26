@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -79,7 +80,7 @@ class MediaSessionSource @Inject constructor(
             return
         }
         // An app may have several sessions; the one on the page is the one the selector picks.
-        val snapshots = controllers.map(::snapshot)
+        val snapshots = controllers.map { snapshot(it) }
         val controls = controllers.getOrNull(snapshots.indexOf(SessionSelector.select(snapshots, null)))?.transportControls ?: return
         when (command) {
             PlaybackCommand.Play -> controls.play()
@@ -102,20 +103,28 @@ class MediaSessionSource @Inject constructor(
     private fun sessions(allowed: Set<String>?): Flow<PlaybackSourceState> = callbackFlow {
         // Only the reader's thread touches these.
         val callbacks = mutableMapOf<MediaController, MediaController.Callback>()
+        // Kept, since a queue is long and changes far less often than what plays.
+        val queues = mutableMapOf<MediaSession.Token, List<QueuedSong>>()
         fun publish() {
-            trySend(SessionSelector.stateFor({ manager.getActiveSessions(component).map(::snapshot) }, allowed))
+            trySend(SessionSelector.stateFor({ manager.getActiveSessions(component).map { snapshot(it, queues[it.sessionToken].orEmpty()) } }, allowed))
         }
         fun attach(controllers: List<MediaController>) {
             callbacks.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
             callbacks.clear()
+            queues.clear()
             controllers.forEach { controller ->
                 val callback = object : MediaController.Callback() {
                     override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
                     override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
                     override fun onSessionDestroyed() = publish()
+                    override fun onQueueChanged(queue: List<MediaSession.QueueItem>?) {
+                        queues[controller.sessionToken] = songs(queue)
+                        publish()
+                    }
                 }
                 controller.registerCallback(callback, reader)
                 callbacks[controller] = callback
+                queues[controller.sessionToken] = songs(controller.queue)
             }
         }
         val listener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -141,7 +150,15 @@ class MediaSessionSource @Inject constructor(
         }
     }
 
-    private fun snapshot(controller: MediaController): SessionSnapshot {
+    private fun songs(queue: List<MediaSession.QueueItem>?): List<QueuedSong> = queue.orEmpty().map { item ->
+        val about = item.description
+        QueuedSong(
+            item.queueId, about.title?.toString(), about.subtitle?.toString(),
+            about.extras?.getString(MediaMetadata.METADATA_KEY_ALBUM), about.extras?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+        )
+    }
+
+    private fun snapshot(controller: MediaController, queue: List<QueuedSong> = emptyList()): SessionSnapshot {
         val metadata = controller.metadata
         val playback = controller.playbackState
         fun text(key: String) = metadata?.getString(key)
@@ -158,6 +175,7 @@ class MediaSessionSource @Inject constructor(
             artworkUri = text(MediaMetadata.METADATA_KEY_ALBUM_ART_URI) ?: text(MediaMetadata.METADATA_KEY_ART_URI),
             artwork = metadata?.bitmap(),
             actions = playback?.actions ?: 0L,
+            next = queue.after(playback?.activeQueueItemId ?: MediaSession.QueueItem.UNKNOWN_ID.toLong(), text(MediaMetadata.METADATA_KEY_TITLE)),
         )
     }
 

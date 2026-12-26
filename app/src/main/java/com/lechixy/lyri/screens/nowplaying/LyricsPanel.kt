@@ -82,6 +82,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.R
+import androidx.activity.compose.BackHandler
+import com.lechixy.lyri.data.favorites.FavoriteId
+import com.lechixy.lyri.data.favorites.FavoriteLine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.material3.LocalTextStyle
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricsTiming
@@ -118,6 +123,9 @@ class LyricsActions(
     val onOffsetReset: () -> Unit = {},
     /** Opens the search for other lyrics. */
     val onSearch: () -> Unit = {},
+    /** The lines the user likes, and what adds one or takes it out. */
+    val favorites: Flow<Set<FavoriteId>> = emptyFlow(),
+    val onFavorite: (FavoriteLine) -> Unit = {},
 )
 
 /**
@@ -160,11 +168,16 @@ fun TimedLyrics(
     modifier: Modifier = Modifier,
     listWidth: Dp = Dp.Unspecified,
     onSeek: ((Long) -> Unit)? = null,
+    /** What to offer for the lines that the user picked in the list. */
+    picked: (@Composable (lines: List<LyricRow.Line>, onClose: () -> Unit) -> Unit)? = null,
 ) {
     val lines = remember(lyrics.rows) { lyrics.rows.filterIsInstance<LyricRow.Line>() }
     val description = stringResource(R.string.tunnel_description) + "\n" + remember(lines) { lines.joinToString("\n") { it.line.text } }
     val timing = remember(lines) { lines.map { it.line }.timing }
     val touches = remember { LyricsTouches() }
+    val picks = remember(lyrics.rows) { LinePicks() }
+    LaunchedEffect(tunnel, picks) { if (tunnel) picks.clear() }
+    BackHandler(picks.open) { picks.clear() }
     Box(modifier.then(touches.modifier)) {
         Crossfade(tunnel && lyrics.tunnel.isNotEmpty(), animationSpec = tween(420), label = "view") { flying ->
             if (flying) Box {
@@ -175,13 +188,14 @@ fun TimedLyrics(
                 // The last words have flown past by then.
                 val position by rememberUpdatedState(positionProvider)
                 val over by remember(lyrics.tunnel) { derivedStateOf { position() > lyrics.tunnel.maxOf { it.endMs } + CREDITS_AFTER_MS } }
-                if (over) LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.align(Alignment.Center).padding(24.dp))
+                if (over) LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.align(Alignment.Center).padding(24.dp), lyrics.translated.isNotEmpty())
             } else LyricsList(
-                lyrics.rows, positionProvider, Modifier.fillMaxSize(), lyrics.themes, accent, motion, settings.particles, listWidth, onSeek, lyrics.romanized,
-            ) { LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.padding(top = 40.dp)) }
+                lyrics.rows, positionProvider, Modifier.fillMaxSize(), lyrics.themes, accent, motion, settings.particles, listWidth, onSeek, lyrics.romanized, lyrics.translated, picks.takeIf { picked != null },
+            ) { LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.padding(top = 40.dp), lyrics.translated.isNotEmpty()) }
         }
         Box(if (tunnel || !listWidth.isSpecified) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight()) {
-            ModeNotice(timing, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
+            if (picks.open) Box(Modifier.align(Alignment.BottomCenter)) { picked?.invoke(picks.lines(lyrics.rows), picks::clear) }
+            else ModeNotice(timing, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -342,9 +356,10 @@ fun LyricsSkeleton(motion: Boolean, modifier: Modifier = Modifier) {
 @Composable
 fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, particles: Boolean, modifier: Modifier = Modifier) {
     val content = LocalContentColor.current
-    // Romanized lyrics are cut into lines, as each has its reading under it.
-    val pieces = remember(lyrics.text, lyrics.emphasis, lyrics.romanized.isEmpty()) {
-        if (lyrics.romanized.isEmpty()) return@remember listOf(plainPiece(lyrics, 0, lyrics.text.length))
+    // Romanized or translated lyrics are cut into lines, as each has its own under it.
+    val whole = lyrics.romanized.isEmpty() && lyrics.translated.isEmpty()
+    val pieces = remember(lyrics.text, lyrics.emphasis, whole) {
+        if (whole) return@remember listOf(plainPiece(lyrics, 0, lyrics.text.length))
         var start = 0
         lyrics.text.split('\n').map { line -> plainPiece(lyrics, start, start + line.length).also { start += line.length + 1 } }
     }
@@ -373,9 +388,12 @@ fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, par
                     },
                     Modifier.fillMaxWidth(),
                 ) { preview = Triple(index, it, SystemClock.uptimeMillis()) }
-                Romanized(piece.text, lyrics.romanized, type, Modifier.fillMaxWidth().padding(bottom = 10.dp))
+                if (!whole) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    UnderLine(piece.text, lyrics.romanized, type, Modifier.fillMaxWidth())
+                    UnderLine(piece.text, lyrics.translated, type, Modifier.fillMaxWidth())
+                }
             }
-            LyricsCredits(lyrics.writers, lyrics.origin, LyricsTiming.Plain, accent, motion, Modifier.padding(top = 40.dp))
+            LyricsCredits(lyrics.writers, lyrics.origin, LyricsTiming.Plain, accent, motion, Modifier.padding(top = 40.dp), lyrics.translated.isNotEmpty())
         }
         ModeNotice(LyricsTiming.Plain, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
     }

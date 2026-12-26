@@ -25,6 +25,8 @@ data class NowPlaying(
     /** Sessions such as Spotify's send the cover as a bitmap with no URI. */
     val artwork: Bitmap? = null,
     val controls: PlaybackControls = PlaybackControls(),
+    /** What plays after it, if the player tells. */
+    val next: TrackInfo? = null,
 )
 
 fun NowPlaying.positionAt(realtime: Long): Long {

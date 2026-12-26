@@ -12,6 +12,10 @@ import com.lechixy.lyri.data.lyrics.LyricsSearchResult
 import com.lechixy.lyri.data.lyrics.SongChoice
 import com.lechixy.lyri.data.lyrics.SongChoices
 import com.lechixy.lyri.data.lyrics.searchText
+import com.lechixy.lyri.data.lyrics.TrackInfo
+import com.lechixy.lyri.data.lyrics.ownLyrics
+import com.lechixy.lyri.data.playback.isLikely
+import com.lechixy.lyri.data.lyrics.ownLyricsId
 import com.lechixy.lyri.data.lyrics.songChoiceKey
 import com.lechixy.lyri.data.lyrics.songTitle
 import com.lechixy.lyri.data.playback.PlaybackCommand
@@ -25,6 +29,8 @@ import com.lechixy.lyri.data.playback.isSameTrack
 import com.lechixy.lyri.data.playback.track
 import com.lechixy.lyri.data.romanize.NoRomanization
 import com.lechixy.lyri.data.romanize.RomanizationSource
+import com.lechixy.lyri.data.translate.NoTranslation
+import com.lechixy.lyri.data.translate.TranslationSource
 import com.lechixy.lyri.util.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -51,12 +57,16 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 
 private const val IDLE_AFTER_MS = 700L
 /** How long a seek shows before the player confirms it; one that never does has refused it. */
 private const val SEEK_WAIT_MS = 2_000L
+/** The queue is often still changed as a song begins, and the song's own lyrics come first. */
+internal const val PRELOAD_AFTER_MS = 5_000L
 internal const val MAX_OFFSET_MS = 15_000L
 
 private class Shown(val song: NowPlaying, val lyricsId: Long?, val lyrics: LyricsUiState)
@@ -75,11 +85,15 @@ class NowPlayingSession(
     /** Runs on the main thread. */
     private val scope: CoroutineScope,
     private val romanizer: RomanizationSource = NoRomanization,
+    private val translator: TranslationSource = NoTranslation,
 ) {
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** The lyrics shown last. The flow stops while another page is open; coming back must not load them again. */
     private var latest: Shown? = null
+
+    /** The lyrics of the song that is to come. Its length was not known, so they may be those of another recording. */
+    private var ahead: Pair<TrackInfo, Lyrics>? = null
 
     private val seeking = MutableStateFlow<Seek?>(null)
 
@@ -132,10 +146,11 @@ class NowPlayingSession(
                 }
                 is PlaybackSourceState.Active -> {
                     val chosen = choiceOf(state.nowPlaying)
-                    val lyrics = chosen.distinctUntilChangedBy { it.lyricsId }.flatMapLatest { lyricsFor(state.nowPlaying, it) }.romanized()
-                    combine(updatesOf(state.nowPlaying), lyrics, chosen) { nowPlaying, shown, choice ->
+                    val lyrics = chosen.distinctUntilChangedBy { it.lyricsId }.flatMapLatest { lyricsFor(state.nowPlaying, it) }.explained()
+                    val playing = combine(updatesOf(state.nowPlaying), lyrics, chosen) { nowPlaying, shown, choice ->
                         NowPlayingUiState.Playing(nowPlaying, shown, choice.offsetMs)
                     }
+                    merge(playing, preload(state.nowPlaying))
                 }
             }
         }
@@ -148,6 +163,7 @@ class NowPlayingSession(
 
     fun retry() {
         latest = null
+        ahead = null
         retries.tryEmit(Unit)
     }
 
@@ -215,17 +231,31 @@ class NowPlayingSession(
     /** Gives the searched song [candidate]'s lyrics, or with null those found for it. Their timing starts afresh. */
     fun chooseLyrics(candidate: LyricsCandidate?) {
         val open = searching.value ?: return
-        if (candidate == null || candidate.lyrics != null) return choose(open, candidate?.id, candidate?.lyrics)
+        if (candidate == null || candidate.lyrics != null) return choose(open.song, candidate?.id, candidate?.lyrics)
         searchJob?.cancel()
         searching.value = open.copy(loadingId = candidate.id, failedId = null)
         searchJob = scope.launch {
             val lyrics = finder.load(candidate)
-            if (lyrics != null) choose(open, candidate.id, lyrics) else searching.value = open.copy(loadingId = null, failedId = candidate.id)
+            if (lyrics != null) choose(open.song, candidate.id, lyrics) else searching.value = open.copy(loadingId = null, failedId = candidate.id)
         }
     }
 
-    private fun choose(open: LyricsSearchState, lyricsId: Long?, lyrics: Lyrics?) {
-        val key = songChoiceKey(open.song.track())
+    /** Gives the searched song the lyrics in [text], the user's own. False when there are none in it. */
+    fun useOwnLyrics(text: String): Boolean {
+        val open = searching.value ?: return false
+        val lyrics = ownLyrics(text, open.song.durationMs) ?: return false
+        choose(open.song, ownLyricsId(text), lyrics)
+        return true
+    }
+
+    /** Gives [song] the lyrics in [text], the user's own, as [useOwnLyrics] does for the searched one. */
+    fun useOwnLyrics(song: NowPlaying, text: String): Boolean {
+        choose(song, ownLyricsId(text), ownLyrics(text, song.durationMs) ?: return false)
+        return true
+    }
+
+    private fun choose(song: NowPlaying, lyricsId: Long?, lyrics: Lyrics?) {
+        val key = songChoiceKey(song.track())
         val changed = key to SongChoice(lyricsId = lyricsId, lyrics = lyrics)
         saves.trySend(changed)
         if (choice.value?.first == key) choice.value = changed
@@ -259,6 +289,21 @@ class NowPlayingSession(
         .filter { it.isSameTrack(first) }
         .onStart { emit(first) }
 
+    /** Loads the lyrics of what plays after [song], and shows nothing itself. */
+    private fun preload(song: NowPlaying): Flow<Nothing> = reported(song).map { it.next }.distinctUntilChanged().transformLatest { next ->
+        if (next == null || ahead?.first == next) return@transformLatest
+        delay(PRELOAD_AFTER_MS)
+        val found = (lyrics.get(next) as? LyricsResult.Loaded)?.lyrics ?: return@transformLatest
+        if (found is Lyrics.Timed || found is Lyrics.Plain) ahead = next to found
+    }
+
+    /** What was loaded ahead for [song]. Its last line lasts as long as the song, which was not known before. */
+    private fun loadedAhead(song: NowPlaying): Lyrics? {
+        val found = ahead?.takeIf { it.first.isLikely(song.track()) }?.second
+        if (found !is Lyrics.Timed || song.durationMs <= 0) return found
+        return found.copy(lines = found.lines.map { if (it.endMs > song.durationMs) it.copy(endMs = maxOf(it.startMs, song.durationMs)) else it })
+    }
+
     private fun lyricsFor(nowPlaying: NowPlaying, choice: SongChoice): Flow<LyricsUiState> = retries.onStart { emit(Unit) }.flatMapLatest {
         flow {
             latest?.takeIf { it.song.isSameTrack(nowPlaying) && it.lyricsId == choice.lyricsId }?.lyrics?.let { shown ->
@@ -266,22 +311,25 @@ class NowPlayingSession(
                 findWriters(nowPlaying, choice.lyricsId, shown)
                 return@flow
             }
-            emit(LyricsUiState.Loading)
+            val early = if (choice.lyrics == null) loadedAhead(nowPlaying) else null
+            val earlyShown = early?.toUiState(nowPlaying.durationMs)?.withCues()
+            emit(earlyShown ?: LyricsUiState.Loading)
             while (true) {
                 when (val result = choice.lyrics?.let { LyricsResult.Loaded(it) } ?: lyrics.get(nowPlaying.track())) {
                     is LyricsResult.Loaded -> {
-                        val loaded = result.lyrics.toUiState(nowPlaying.durationMs).withCues()
+                        // The same lyrics stay as they are, so the page does not build them anew.
+                        val loaded = if (earlyShown != null && result.lyrics.sameWords(early)) earlyShown else result.lyrics.toUiState(nowPlaying.durationMs).withCues()
                         latest = Shown(nowPlaying, choice.lyricsId, loaded)
                         emit(loaded)
                         findWriters(nowPlaying, choice.lyricsId, loaded)
                         break
                     }
                     is LyricsResult.RateLimited -> {
-                        emit(LyricsUiState.RateLimited(result.retryAt))
+                        if (earlyShown == null) emit(LyricsUiState.RateLimited(result.retryAt))
                         delay((result.retryAt - time.currentTimeMillis()).coerceAtLeast(0))
                     }
                     is LyricsResult.Failed -> {
-                        emit(LyricsUiState.Error)
+                        if (earlyShown == null) emit(LyricsUiState.Error)
                         break
                     }
                 }
@@ -289,24 +337,31 @@ class NowPlayingSession(
         }
     }
 
-    /** The last song's lines and how they are read, so that lyrics shown again have them at once. */
-    private var readings: Pair<List<String>, Map<String, String>> = emptyList<String>() to emptyMap()
+    /** What stands under a song's lines: how they are read and what they mean. */
+    private data class Notes(val romanized: Map<String, String> = emptyMap(), val translated: Map<String, String> = emptyMap())
 
-    /** Adds how the lines are read, which may take a moment, to lyrics that are already on the page. */
-    private fun Flow<LyricsUiState>.romanized(): Flow<LyricsUiState> = flatMapLatest { shown ->
+    /** The last song's lines and their notes, so that lyrics shown again have them at once. */
+    private var noted: Pair<List<String>, Notes> = emptyList<String>() to Notes()
+
+    /** Adds how the lines are read and what they mean, which may take a moment, to lyrics that are already on the page. */
+    private fun Flow<LyricsUiState>.explained(): Flow<LyricsUiState> = flatMapLatest { shown ->
         val lines = when (shown) {
             is LyricsUiState.Timed -> shown.rows.filterIsInstance<LyricRow.Line>().flatMap { row -> listOfNotNull(row.lead?.line?.text, row.backing?.line?.text) }
             is LyricsUiState.Plain -> shown.text.lines()
             else -> return@flatMapLatest flowOf(shown)
         }
-        fun with(found: Map<String, String>) = if (shown is LyricsUiState.Timed) shown.copy(romanized = found) else (shown as LyricsUiState.Plain).copy(romanized = found)
+        fun with(notes: Notes) =
+            if (shown is LyricsUiState.Timed) shown.copy(romanized = notes.romanized, translated = notes.translated)
+            else (shown as LyricsUiState.Plain).copy(romanized = notes.romanized, translated = notes.translated)
         flow {
-            emit(with(readings.takeIf { it.first == lines }?.second.orEmpty()))
-            romanizer.of(lines).collect {
-                readings = lines to it
-                emit(with(it))
+            val before = noted.takeIf { it.first == lines }?.second ?: Notes()
+            emit(before)
+            // Neither waits for the other: a translation may first have to download its language.
+            combine(romanizer.of(lines).onStart { emit(before.romanized) }, translator.of(lines).onStart { emit(before.translated) }, ::Notes).collect {
+                noted = lines to it
+                emit(it)
             }
-        }
+        }.distinctUntilChanged().map(::with)
     }
 
     /** Adds who wrote the words to lyrics that are already on the page. */
@@ -322,6 +377,11 @@ class NowPlayingSession(
         latest = Shown(song, lyricsId, complete)
         emit(complete)
     }
+
+    /** Whether both have the same words at the same times; the end of the last line depends on what was known of the song. */
+    private fun Lyrics.sameWords(other: Lyrics?): Boolean =
+        if (this is Lyrics.Timed && other is Lyrics.Timed) lines.map { Triple(it.text, it.startMs, it.words) } == other.lines.map { Triple(it.text, it.startMs, it.words) }
+        else this == other
 
     private fun Lyrics.toUiState(durationMs: Long): LyricsUiState = when (this) {
         is Lyrics.Timed -> LyricsUiState.Timed(lyricRows(lines, durationMs), writers = origin.writers.ifEmpty { null }, origin = origin)

@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.lechixy.lyri.data.favorites.FavoriteLine
+import com.lechixy.lyri.data.favorites.FavoriteLines
 import com.lechixy.lyri.data.library.LibraryRepository
 import com.lechixy.lyri.data.library.UserKeyword
 import com.lechixy.lyri.data.lyrics.LyriDatabase
@@ -50,7 +52,8 @@ class SettingsBackupManagerTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(folder, "test.preferences_pb") })
         val library = LibraryRepository(database.libraryDao(), json)
         val songs = RoomSongChoices(database.songChoiceDao(), json)
-        val manager = SettingsBackupManager(context, settings, library, songs)
+        val favorites = FavoriteLines(database.favoriteLineDao())
+        val manager = SettingsBackupManager(context, settings, library, songs, favorites)
 
         fun start() {
             File(folder, "settings_backup_location").writeText(Uri.fromFile(file).toString())
@@ -74,7 +77,9 @@ class SettingsBackupManagerTest {
         first.settings.set(SettingsKeys.APP_LANGUAGE, "tr")
         first.library.addKeyword("love", "canım")
         first.songs.put("a", SongChoice(300, 7, Lyrics.Plain("words")))
-        until { file.exists() && file.readText().let { "Amoled" in it && "canım" in it && "words" in it } }
+        val line = FavoriteLine("T", "A", "liked", 5, 1, 2, 3)
+        first.favorites.toggle(line)
+        until { file.exists() && file.readText().let { "liked" in it && "Amoled" in it && "canım" in it && "words" in it } }
 
         val second = Install("second")
         second.start()
@@ -90,6 +95,7 @@ class SettingsBackupManagerTest {
         assertEquals(true, second.settings.get(SettingsKeys.PIP).first())
         assertEquals(listOf(UserKeyword("love", "canım")), second.library.customization.first().keywords)
         assertEquals(SongChoice(300, 7, Lyrics.Plain("words")), second.songs.get("a"))
+        assertEquals(listOf(line), second.favorites.all.first())
         assertEquals(StartupBackup.None, second.manager.startupRestoreOffer())
         second.settings.set(SettingsKeys.THEME_MODE, "Light")
         until { "Light" in file.readText() }

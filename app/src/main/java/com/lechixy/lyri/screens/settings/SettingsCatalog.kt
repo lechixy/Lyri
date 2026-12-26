@@ -172,6 +172,12 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
             searchTerms = listOf(R.string.settings_edge_light_color) + EdgeLight.entries.map { it.label }) { EdgeLightSetting(viewModel) },
         SettingsEntry("romanized", R.string.settings_romanized, R.string.settings_romanized_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = WritingSystem.entries.map { it.label }) { RomanizedSetting() },
+        SettingsEntry("translate", R.string.settings_translate, R.string.settings_translate_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.TRANSLATE, stringResource(R.string.settings_translate),
+                description = stringResource(R.string.settings_translate_summary), icon = R.drawable.ic_language,
+            )
+        },
         SettingsEntry("song-intro", R.string.settings_song_intro, R.string.settings_song_intro_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = SongIntro.entries.map { it.label }) {
             SettingDropdown(

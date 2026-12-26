@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import com.lechixy.lyri.BuildConfig
+import com.lechixy.lyri.data.favorites.FavoriteLines
 import com.lechixy.lyri.data.library.LibraryRepository
 import com.lechixy.lyri.data.lyrics.RoomSongChoices
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -28,7 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Keeps the settings, the library and the choices for single songs in a file that outlives the app, and brings them back
+ * Keeps the settings, the library, the choices for single songs and the favourite lines in a file that outlives the app, and brings them back
  * after a new install. It works as Kicker's does, so a change here belongs there as well.
  */
 @Singleton
@@ -37,6 +38,7 @@ class SettingsBackupManager @Inject constructor(
     private val repository: SettingsRepository,
     private val library: LibraryRepository,
     private val songs: RoomSongChoices,
+    private val favorites: FavoriteLines,
 ) {
     private val storage by lazy { AutomaticSettingsBackupStorage(context) }
     private val startupBackup = CompletableDeferred<StartupBackup>()
@@ -84,7 +86,7 @@ class SettingsBackupManager @Inject constructor(
             if (failure is IOException) delay(1_000)
             failure is IOException
         }
-        combine(preferences, library.customization, songs.all) { _, _, _ -> }.debounce(750).collect {
+        combine(preferences, library.customization, songs.all, favorites.all) { _, _, _, _ -> }.debounce(750).collect {
             writeLock.withLock {
                 try {
                     val json = export()
@@ -164,7 +166,7 @@ class SettingsBackupManager @Inject constructor(
     }
 
     private suspend fun export() =
-        SettingsBackup.encode(repository.snapshot(), library.customization.first(), songs.all.first(), if (BuildConfig.DEBUG) "test" else "stable")
+        SettingsBackup.encode(repository.snapshot(), library.customization.first(), songs.all.first(), favorites.all.first(), if (BuildConfig.DEBUG) "test" else "stable")
 
     suspend fun exportTo(uri: Uri) = withContext(Dispatchers.IO) { context.contentResolver.writeBackup(uri, export()) }
 
@@ -186,6 +188,7 @@ class SettingsBackupManager @Inject constructor(
         val updated = repository.editSettings { backup.writeTo(this) }
         backup.library?.let { library.restore(it) }
         songs.restore(backup.songs)
+        favorites.restore(backup.favorites)
         updated[SettingsKeys.APP_LANGUAGE.key]
     }
 

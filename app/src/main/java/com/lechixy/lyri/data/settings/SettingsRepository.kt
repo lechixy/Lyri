@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.lechixy.lyri.data.lyrics.LyricsPreferences
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.romanize.WritingSystem
+import java.util.Locale
+import com.lechixy.lyri.util.LanguageUtils
 import com.lechixy.lyri.data.releases.normalizeVersion
 import java.io.IOException
 import javax.inject.Inject
@@ -133,6 +135,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     /** The writing systems that lyrics show a romanization for; none while that is off. */
     val romanizedScripts: Flow<Set<WritingSystem>> = combine(get(SettingsKeys.ROMANIZE), get(SettingsKeys.ROMANIZE_SCRIPTS)) { on, names ->
         if (on) WritingSystem.of(names) else emptySet()
+    }.distinctUntilChanged()
+
+    /** The language, such as "tr", that lyrics are translated into; null while that is off. */
+    val translationLanguage: Flow<String?> = combine(get(SettingsKeys.TRANSLATE), get(SettingsKeys.APP_LANGUAGE)) { on, language ->
+        if (!on) null else if (language == LanguageUtils.SYSTEM) Locale.getDefault().language else language.substringBefore('-')
     }.distinctUntilChanged()
 
     fun <T> get(setting: SettingKey<T>): Flow<T> = stored.map { it[setting.key] ?: setting.resolvedDefault }.distinctUntilChanged()
