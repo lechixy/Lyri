@@ -3,6 +3,7 @@ package com.lechixy.lyri.screens.nowplaying
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.lechixy.lyri.components.settings.steppedPercent
 import com.lechixy.lyri.data.settings.EdgeLightColor
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -51,6 +52,17 @@ class EdgeLightTest {
                 assertTrue(abs(waveDepth((index + 1) / 500f, flow) - depth) < 0.05f)
             }
         }
+    }
+
+    @Test fun aPhoneHasALittleLess() {
+        assertEquals(0.6f, edgeShare(60, 800f), 1e-4f)
+        assertEquals(0.48f, edgeShare(60, 400f), 1e-4f)
+    }
+
+    @Test fun slidersStopAtEveryFifth() {
+        assertEquals(35, steppedPercent(36.9f, 10..100))
+        assertEquals(10, steppedPercent(10f, 10..100))
+        assertEquals(100, steppedPercent(99.2f, 10..100))
     }
 
     @Test fun whiteNeedsADarkPage() {

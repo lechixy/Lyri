@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Themed words that can be felt; off until the user turns it on. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Lists installed music apps for the "allowed apps" setting. -->
     <queries>
         <intent>
@@ -107,6 +110,17 @@
             <meta-data
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
+        </service>
+        <service
+            android:name=".service.StageDream"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/stage"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </service>
         <!-- Keeps the language chosen through AppCompat on Android 12 and older. -->
         <service

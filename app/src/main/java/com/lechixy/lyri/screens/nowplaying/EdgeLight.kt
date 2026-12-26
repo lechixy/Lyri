@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.util.lerp
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
+import com.lechixy.lyri.data.settings.EdgeLightLook
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -51,12 +52,14 @@ private const val INWARDS = 8
 
 /** What [EdgeLightLayer] shows. [bare] while the song's details are hidden; [time] and [pulse] are read on every frame. */
 internal class EdgeLightState(
-    val style: EdgeLight,
-    val color: EdgeLightColor,
+    val look: EdgeLightLook,
     val bare: Boolean,
     val time: () -> Long,
     val pulse: () -> Float,
 )
+
+/** A phone is held closer and has less room beside the words, so its light is a little weaker and narrower. */
+internal fun edgeShare(percent: Int, shortSideDp: Float): Float = percent / 100f * if (shortSideDp < 600) 0.8f else 1f
 
 /** How far beyond the sides the light starts, so that its round outline goes through the corners. */
 private val Beyond = 2f.pow(0.125f)
@@ -93,9 +96,10 @@ internal fun edgeColor(colors: List<Color>, turn: Float): Color {
 
 @Composable
 internal fun EdgeLightLayer(state: EdgeLightState, album: AlbumColors, playing: Boolean, motion: Boolean, dark: Boolean, modifier: Modifier = Modifier) {
-    if (state.style == EdgeLight.Off) return
+    val look = state.look
+    if (look.style == EdgeLight.Off) return
     val clock = remember { AuraClock() }
-    val colors = remember(state.color, album, dark) { edgeColors(state.color, album, dark) }
+    val colors = remember(look.color, album, dark) { edgeColors(look.color, album, dark) }
     val painter = remember { EdgePainter() }
     // With the details, and the light behind the cover, hidden, the edges carry the music alone.
     val bare by animateFloatAsState(if (state.bare) 1f else 0.62f, tween(if (motion) 600 else 0), label = "edge light")
@@ -105,10 +109,12 @@ internal fun EdgeLightLayer(state: EdgeLightState, album: AlbumColors, playing: 
         if (motion) clock.advance(state.time(), playing)
         val pace = clock.pace.toFloat()
         val word = if (motion) state.pulse() * pace else 0f
-        val strength = bare * (0.6f + 0.4f * pace)
+        val shortSide = size.minDimension / density
+        val strength = bare * (0.6f + 0.4f * pace) * edgeShare(look.strength, shortSide)
+        val reach = edgeShare(look.size, shortSide)
         painter.run {
-            if (state.style == EdgeLight.Stripe) drawStripe(colors, clock.flow, word, strength, view.cornerRadius())
-            else drawLight(state.style, colors, clock.flow, word, strength, dark)
+            if (look.style == EdgeLight.Stripe) drawStripe(colors, clock.flow, word, strength, reach, view.cornerRadius())
+            else drawLight(look.style, colors, clock.flow, word, strength, reach, dark)
         }
     }
 }
@@ -136,14 +142,14 @@ private class EdgePainter {
         }
     }
 
-    fun DrawScope.drawLight(style: EdgeLight, colors: List<Color>, flow: Double, word: Float, strength: Float, dark: Boolean) {
+    fun DrawScope.drawLight(style: EdgeLight, colors: List<Color>, flow: Double, word: Float, strength: Float, reach: Float, dark: Boolean) {
         if (edgesFor != size) {
             edges = List(AROUND) { edgePoint(it / AROUND.toFloat(), size) }
             near = FloatArray(AROUND) { cornerShare(edges[it], size) }
             edgesFor = size
         }
         val wave = style == EdgeLight.Wave
-        val deepest = size.minDimension * (if (wave) 0.2f else 0.3f) * (1 + 0.22f * word)
+        val deepest = size.minDimension * (if (wave) 0.2f else 0.3f) * reach * (1 + 0.22f * word)
         for (step in 0 until AROUND) {
             val turn = step / AROUND.toFloat()
             val edge = edges[step]
@@ -172,7 +178,7 @@ private class EdgePainter {
         }
     }
 
-    fun DrawScope.drawStripe(colors: List<Color>, flow: Double, word: Float, strength: Float, corner: Float) {
+    fun DrawScope.drawStripe(colors: List<Color>, flow: Double, word: Float, strength: Float, reach: Float, corner: Float) {
         if (shaderFor != colors to size) {
             // The first colour comes again at the end, so that the circle closes.
             shader = SweepGradient(center.x, center.y, (colors + colors.first()).map { it.toArgb() }.toIntArray(), null)
@@ -182,7 +188,7 @@ private class EdgePainter {
         shader?.setLocalMatrix(turning)
         stripe.shader = shader
         stripe.alpha = ((0.62f + 0.38f * word) * strength * 255).toInt().coerceIn(0, 255)
-        val width = (3f + 2.5f * word) * density
+        val width = ((3f + 2.5f * word) * reach).coerceAtLeast(1f) * density
         stripe.strokeWidth = width
         val radius = (corner - width / 2).coerceAtLeast(0f)
         drawIntoCanvas { it.nativeCanvas.drawRoundRect(width / 2, width / 2, size.width - width / 2, size.height - width / 2, radius, radius, stripe) }

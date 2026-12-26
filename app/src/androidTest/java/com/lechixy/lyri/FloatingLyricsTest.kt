@@ -51,6 +51,9 @@ class FloatingLyricsTest {
             .setActions(PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT).build(),
     )
 
+    /** What the app on this device had, which the test gives back. */
+    private var pip: Boolean? = null
+
     private fun overlayShown() = "Lyri lyrics}" in shell("dumpsys window windows")
     private fun set(overlay: Boolean) = runBlocking { activity.settingsRepository.set(SettingsKeys.OVERLAY, overlay) }
     private fun open() = context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -59,6 +62,7 @@ class FloatingLyricsTest {
         player.release()
         if (::activity.isInitialized) {
             set(overlay = false)
+            pip?.let { runBlocking { activity.settingsRepository.set(SettingsKeys.PIP, it) } }
             instrumentation.runOnMainSync { activity.finish() }
         }
         shell("appops set ${context.packageName} SYSTEM_ALERT_WINDOW default")
@@ -81,6 +85,10 @@ class FloatingLyricsTest {
                 ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().firstOrNull()?.let { activity = it }
             }
             ::activity.isInitialized
+        }
+        runBlocking {
+            pip = activity.settingsRepository.get(SettingsKeys.PIP).first()
+            activity.settingsRepository.set(SettingsKeys.PIP, true)
         }
         val timed = try {
             until("lyrics", 25) { (activity.session.uiState.value as? NowPlayingUiState.Playing)?.lyrics is LyricsUiState.Timed }
@@ -111,7 +119,8 @@ class FloatingLyricsTest {
         assertFalse("Two windows", activity.isInPictureInPictureMode)
         shoot("floating-overlay")
         play(false)
-        until("overlay gone while paused") { !overlayShown() }
+        // The lyrics go on with another player if one is playing on the device.
+        if ("state=PLAYING" !in shell("dumpsys media_session")) until("overlay gone while paused") { !overlayShown() }
         play(true)
         until("overlay back") { overlayShown() }
         set(overlay = false)

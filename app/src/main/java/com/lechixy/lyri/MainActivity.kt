@@ -286,7 +286,7 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
                         composable<LyriRoute.Settings> { SettingsScreen(releases) }
                     }
                     AnimatedVisibility(
-                        !fullscreen || bar,
+                        !fullscreen || bar || chrome.holdsBar,
                         enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { -it / 4 }, exit = fadeOut(tween(180)) + slideOutVertically(tween(260)) { -it / 4 },
                     ) {
                         LyriTopBar(brand = if (onNowPlaying) chrome.brand else null, actions = if (onNowPlaying) chrome.actions else null)

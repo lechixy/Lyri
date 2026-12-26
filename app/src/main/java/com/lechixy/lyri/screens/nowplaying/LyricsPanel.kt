@@ -50,7 +50,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -91,9 +94,14 @@ import androidx.compose.material3.LocalTextStyle
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricsTiming
 import com.lechixy.lyri.data.lyrics.timing
+import com.lechixy.lyri.components.LocalLyriChrome
+import com.lechixy.lyri.data.settings.EdgeLight
+import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
+import com.lechixy.lyri.data.settings.edgeLightLook
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.screens.nowplaying.motion.SymbolPainter
+import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionSheet
 import com.lechixy.lyri.screens.nowplaying.sung.PREVIEW_MS
 import com.lechixy.lyri.screens.nowplaying.sung.RunningPreview
@@ -126,6 +134,7 @@ class LyricsActions(
     /** The lines the user likes, and what adds one or takes it out. */
     val favorites: Flow<Set<FavoriteId>> = emptyFlow(),
     val onFavorite: (FavoriteLine) -> Unit = {},
+    val onEdgeLight: (EdgeLightLook) -> Unit = {},
 )
 
 /**
@@ -235,6 +244,8 @@ fun LyricsControls(state: LyricsControlsState) {
             R.drawable.ic_song_info, stringResource(R.string.song_info), { state.actions.onSongInfo(!settings.songInfo) }, settings.songInfo, state.accent,
             enabled = !state.fullscreen,
         )
+        Spacer(Modifier.width(BarGap))
+        EdgeLightButton(state)
         // Lyrics with only one view have neither of these.
         AnimatedVisibility(
             state.timed || state.tunnel,
@@ -242,18 +253,43 @@ fun LyricsControls(state: LyricsControlsState) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Crossfade(state.tunnel, Modifier.padding(start = BarGap).size(BarButtonSize), tween(BAR_FADE_MS), label = "view's button") { tunnel ->
-                    if (tunnel) {
-                        val backdrop = settings.tunnelBackdrop
-                        val next = TunnelBackdrop.entries[(backdrop.ordinal + 1) % TunnelBackdrop.entries.size]
-                        BarButton(
-                            backdrop.icon, stringResource(R.string.tunnel_backdrop, stringResource(backdrop.label), stringResource(next.label)),
-                            { state.actions.onBackdrop(next) }, null, state.accent,
-                        )
-                    } else BarButton(R.drawable.ic_star_sync, stringResource(R.string.star_sync), { state.actions.onStarSync(!settings.starSync) }, settings.starSync, state.accent)
+                    if (tunnel) BackdropButton(state)
+                    else BarButton(R.drawable.ic_star_sync, stringResource(R.string.star_sync), { state.actions.onStarSync(!settings.starSync) }, settings.starSync, state.accent)
                 }
                 Spacer(Modifier.width(BarGap))
                 BarButton(R.drawable.ic_tunnel, stringResource(R.string.tunnel_view), { state.actions.onTunnel(!state.tunnel) }, state.tunnel, state.accent)
             }
+        }
+    }
+}
+
+@Composable
+private fun EdgeLightButton(state: LyricsControlsState) = BubbleButton(
+    R.drawable.ic_edge_light, stringResource(R.string.settings_edge_light), state.settings.edgeLight != EdgeLight.Off, state.accent,
+) { EdgeLightChoices(state.settings.edgeLightLook, state.actions.onEdgeLight, state.accent) }
+
+@Composable
+private fun BackdropButton(state: LyricsControlsState) {
+    val backdrop = state.settings.tunnelBackdrop
+    BubbleButton(backdrop.icon, stringResource(R.string.tunnel_backdrop, stringResource(backdrop.label)), null, state.accent) {
+        BackdropChoices(backdrop, state.actions.onBackdrop, state.accent)
+    }
+}
+
+/** A button of the top bar that opens a bubble with [choices]. */
+@Composable
+private fun BubbleButton(icon: Int, label: String, pressed: Boolean?, accent: Color, choices: @Composable () -> Unit) {
+    val chrome = LocalLyriChrome.current
+    var open by remember { mutableStateOf(false) }
+    // The bar would leave full screen after a while, and take the bubble with it.
+    if (open) DisposableEffect(chrome) {
+        chrome?.holdsBar = true
+        onDispose { chrome?.holdsBar = false }
+    }
+    Box {
+        BarButton(icon, label, { open = true }, pressed, accent)
+        CompositionLocalProvider(LocalContentColor provides if (chrome?.dark == true) Color.White else MaterialTheme.colorScheme.onSurface) {
+            ControlBubble(open, accent, rememberMotionAllowed(particles = true), { open = false }, choices)
         }
     }
 }
@@ -271,7 +307,7 @@ val TunnelBackdrop.label: Int get() = when (this) {
     TunnelBackdrop.Amoled -> R.string.tunnel_backdrop_amoled
 }
 
-private val TunnelBackdrop.icon: Int get() = when (this) {
+internal val TunnelBackdrop.icon: Int get() = when (this) {
     TunnelBackdrop.Album -> R.drawable.ic_backdrop_album
     TunnelBackdrop.Tint -> R.drawable.ic_backdrop_tint
     TunnelBackdrop.Amoled -> R.drawable.ic_backdrop_amoled

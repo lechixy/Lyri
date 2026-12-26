@@ -45,6 +45,10 @@ object SettingsKeys {
 
     val PARTICLES = SettingKey(booleanPreferencesKey("lyric_particles"), true)
     val STAR_SYNC = SettingKey(booleanPreferencesKey("lyric_star_sync"), true)
+    /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
+    val SONG_MOOD = SettingKey(booleanPreferencesKey("song_mood"), true)
+    /** Whether themed words are felt as they are sung. */
+    val WORD_HAPTICS = SettingKey(booleanPreferencesKey("word_haptics"), false)
     val SONG_INFO = SettingKey(booleanPreferencesKey("song_info"), true)
 
     /** The name of a [SongIntro]. */
@@ -53,6 +57,10 @@ object SettingsKeys {
     /** The names of an [EdgeLight] and an [EdgeLightColor]. */
     val EDGE_LIGHT = SettingKey(stringPreferencesKey("edge_light"), EdgeLight.Blurred.name, validator = nameOf<EdgeLight>())
     val EDGE_LIGHT_COLOR = SettingKey(stringPreferencesKey("edge_light_color"), EdgeLightColor.Album.name, validator = nameOf<EdgeLightColor>())
+
+    /** How strong the edge light is and how far it reaches, in percent of the most. */
+    val EDGE_LIGHT_STRENGTH = SettingKey(intPreferencesKey("edge_light_strength"), 60, validator = { it in EDGE_LIGHT_RANGE })
+    val EDGE_LIGHT_SIZE = SettingKey(intPreferencesKey("edge_light_size"), 60, validator = { it in EDGE_LIGHT_RANGE })
 
     /** The name of a [LyricTextSize]. */
     val TEXT_SIZE = SettingKey(stringPreferencesKey("lyric_text_size"), LyricTextSize.Normal.name, validator = nameOf<LyricTextSize>())
@@ -97,7 +105,7 @@ object SettingsKeys {
             IS_FIRST_RUN, LAST_USED_VERSION, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TRANSLATE, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP,
-            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE,
         )
     }
 }

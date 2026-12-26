@@ -153,12 +153,17 @@ private class BubbleShape(private val tail: Float, private val above: Boolean) :
     }
 }
 
+/** Sets how much later than now the lyrics show. */
+@Composable
+internal fun TimingBubble(open: Boolean, offsetMs: Long, actions: LyricsActions, accent: Color, motion: Boolean, onClose: () -> Unit) =
+    ControlBubble(open, accent, motion, onClose) { TimingSetting(offsetMs, actions, accent, motion) }
+
 /**
- * Sets how much later than now the lyrics show, in a bubble that comes out of the button around which this stands. The
- * page keeps its place under it. A tap beside it closes it.
+ * Settings in a bubble that comes out of the button around which this stands. The page keeps its place under it. A tap
+ * beside it closes it.
  */
 @Composable
-internal fun TimingBubble(open: Boolean, offsetMs: Long, actions: LyricsActions, accent: Color, motion: Boolean, onClose: () -> Unit) {
+internal fun ControlBubble(open: Boolean, accent: Color, motion: Boolean, onClose: () -> Unit, content: @Composable () -> Unit) {
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = open
     if (!visible.currentState && !visible.targetState && visible.isIdle) return
@@ -170,7 +175,7 @@ internal fun TimingBubble(open: Boolean, offsetMs: Long, actions: LyricsActions,
             visible,
             enter = fadeIn(tween(140)) + if (motion) scaleIn(spring(0.68f, 460f), 0.3f, origin) else EnterTransition.None,
             exit = fadeOut(tween(170)) + if (motion) scaleOut(tween(200, easing = FastOutSlowInEasing), 0.5f, origin) else ExitTransition.None,
-            label = "timing",
+            label = "bubble",
         ) {
             val dark = LocalContentColor.current.luminance() > 0.5f
             val card = if (dark) mixOklab(Night, accent, 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -178,7 +183,7 @@ internal fun TimingBubble(open: Boolean, offsetMs: Long, actions: LyricsActions,
             Box(
                 Modifier.padding(BubbleRoom).width(BubbleWidth).shadow(8.dp, shape).background(card, shape).border(1.dp, accent.copy(alpha = 0.26f), shape)
                     .padding(top = if (position.above) 0.dp else TailHeight, bottom = if (position.above) TailHeight else 0.dp),
-            ) { TimingSetting(offsetMs, actions, accent, motion) }
+            ) { content() }
         }
     }
 }

@@ -99,6 +99,8 @@ import com.lechixy.lyri.data.lyrics.lyricParticleSpeed
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.positionAt
 import com.lechixy.lyri.data.settings.LyriSettings
+import com.lechixy.lyri.data.settings.edgeLightLook
+import com.lechixy.lyri.screens.nowplaying.motion.WordHaptics
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
 import com.lechixy.lyri.screens.settings.SettingsViewModel
@@ -120,7 +122,7 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), page: NowPla
     val actions = remember(settings, page) {
         LyricsActions(
             settings::setTunnel, settings::setTunnelSlow, settings::setTunnelBackdrop, settings::setStarSync, settings::setSongInfo,
-            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite,
+            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite, settings::setEdgeLight,
         )
     }
     // The small window shows its own lyrics over the page.
@@ -179,7 +181,9 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     val accent = if (dark) album.primary else MaterialTheme.colorScheme.primary
 
     val words = remember(state.lyrics) { (state.lyrics as? LyricsUiState.Timed)?.let { wordStarts(it.rows) } ?: longArrayOf() }
+    val mood = remember(state.lyrics) { (state.lyrics as? LyricsUiState.Timed)?.let { songMood(it.rows) } }
     val playing = nowPlaying.speed > 0f
+    if (settings.wordHaptics) WordHaptics((state.lyrics as? LyricsUiState.Timed)?.rows, playing) { positionProvider() - state.offsetMs }
     val pulse = { wordPulse(words, positionProvider() - state.offsetMs) }
     val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse)
     val timing = remember(nowPlaying.songKey()) { mutableStateOf(false) }
@@ -188,8 +192,8 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     val sky = remember { TunnelSky() }
     val chrome = LocalLyriChrome.current
     val page = chrome ?: remember { LyriChrome() }
-    val edge = EdgeLightState(settings.edgeLight, settings.edgeLightColor, !settings.songInfo || page.fullscreen, frameTime, pulse)
-    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge) {
+    val edge = EdgeLightState(settings.edgeLightLook, !settings.songInfo || page.fullscreen, frameTime, pulse)
+    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge, mood.takeIf { settings.songMood }) {
         val rows = (state.lyrics as? LyricsUiState.Timed)?.rows
         if (nowPlaying.speed == 0f) PAUSED_STARS
         else if (rows == null || tunnel || !settings.starSync) 1.0 else starSpeed(rows, positionProvider() - state.offsetMs)
@@ -348,7 +352,7 @@ internal fun rememberFrameClock(): () -> Long {
 }
 
 /** How fast the stars fly at [positionMs]: at the pace of the words of the line being sung. */
-private fun starSpeed(rows: List<LyricRow>, positionMs: Long): Double {
+internal fun starSpeed(rows: List<LyricRow>, positionMs: Long): Double {
     val index = findLyricLine(rows.map { it.startMs }, positionMs)
     val row = rows.getOrNull(index) ?: return 1.0
     return if (positionMs < row.endMs) lyricParticleSpeed(row, positionMs, rows.getOrNull(index + 1)?.startMs) else 1.0

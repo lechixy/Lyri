@@ -24,6 +24,8 @@ class LyriChrome {
     var dark by mutableStateOf(false)
     /** Hides the navigation and the system's bars; a touch brings the top bar back for a while. */
     var fullscreen by mutableStateOf(false)
+    /** Whether something hangs on the top bar, which then stays also in full screen. */
+    var holdsBar by mutableStateOf(false)
 }
 
 /** Null where a page is shown on its own, as in a test; the page then draws its backdrop itself. */

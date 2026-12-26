@@ -5,6 +5,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.WindowManager.LayoutParams
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -156,6 +157,8 @@ class OverlayWindowTest {
         val card = card()
         val metrics = context.resources.displayMetrics
         val size = Regex("""(\d+)x(\d+)""").find(shell("wm size"))!!.destructured.toList().map { it.toInt() }
+            // The system tells the size of an upright screen.
+            .let { if (metrics.widthPixels > metrics.heightPixels) it.sortedDescending() else it.sorted() }
         drag(card.centerX() to card.centerY(), size[0] / 2 to size[1] - (32 + 32 + 24) * metrics.densityDpi / 160) { shoot("overlay-close") }
         assertEquals(1, closed)
     }
@@ -168,6 +171,8 @@ class OverlayWindowTest {
         shoot("overlay-small")
         assertTrue(card().width() < before.width())
         val part = shell("dumpsys window windows").substringAfter("Lyri lyrics}:").substringBefore("Window #")
-        assertTrue(part.take(1500), "NOT_TOUCHABLE" in part && "alpha=0.8" in part)
+        // Some devices write the flags by name and some as a number.
+        val untouchable = "NOT_TOUCHABLE" in part || Regex("""\bfl=([0-9a-f]+)""").find(part)?.let { it.groupValues[1].toLong(16) and LayoutParams.FLAG_NOT_TOUCHABLE.toLong() != 0L } == true
+        assertTrue(part.take(1500), untouchable && "alpha=0.8" in part)
     }
 }

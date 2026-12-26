@@ -68,6 +68,8 @@ internal class BackdropState(
     val motion: Boolean,
     val paused: Boolean,
     val edge: EdgeLightState,
+    /** The weather that the song's words bring, if any. */
+    val mood: Mood?,
     val starSpeed: () -> Double,
 )
 
@@ -77,6 +79,9 @@ internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: 
     val opening = animateFloatAsState(if (state.tunnel) 1f else 0f, tween(if (state.motion) TUNNEL_OPENS_MS else 0, easing = FastOutSlowInEasing), label = "tunnel opens")
     val open by remember { derivedStateOf { opening.value >= 1f } }
     val closed by remember { derivedStateOf { opening.value <= 0f } }
+    // It would not show on a light page, and standing still it would only be dirt on the screen.
+    val mood = state.mood.takeIf { state.dark && state.motion }
+    val weather = moodStrength(mood)
     Box(modifier.fillMaxSize().clipToBounds()) {
         if (!open) ArtworkBackdrop(state.cover, state.album)
         if (!closed) TunnelBackground(
@@ -88,11 +93,13 @@ internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: 
                 // The sky rushes toward the reader around the point where the tunnel ends.
                 val stage = sky.stage
                 if (!stage.isEmpty) transformOrigin = TransformOrigin((stage.left + stage.width / 2) / size.width, (stage.top + stage.height * 0.32f) / size.height)
-                alpha = 1 - opening.value
+                // The stars step back behind the weather.
+                alpha = (1 - opening.value) * (1 - 0.65f * weather.value)
                 scaleX = 1 + 0.9f * opening.value
                 scaleY = scaleX
             },
         )
+        MoodLayer(mood, { weather.value }, !state.paused, state.edge.time, Modifier.fillMaxSize())
         EdgeLightLayer(state.edge, state.album ?: DefaultAlbumColors, !state.paused, state.motion, state.dark, Modifier.fillMaxSize())
     }
 }

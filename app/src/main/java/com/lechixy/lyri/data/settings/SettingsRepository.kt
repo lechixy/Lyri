@@ -32,6 +32,12 @@ enum class EdgeLight { Blurred, Stripe, Wave, Off }
 
 enum class EdgeLightColor { Album, White }
 
+/** What the edge light's strength and size may be, in percent. */
+val EDGE_LIGHT_RANGE = 10..100
+
+/** All that can be chosen about the edge light. */
+data class EdgeLightLook(val style: EdgeLight, val color: EdgeLightColor, val strength: Int, val size: Int)
+
 /** How large the lyrics are, as a share of the size that suits the window. */
 enum class LyricTextSize(val scale: Float) { Small(0.82f), Normal(1f), Large(1.22f), ExtraLarge(1.5f) }
 
@@ -56,14 +62,23 @@ data class LyriSettings(
     val tunnelBackdrop: TunnelBackdrop = TunnelBackdrop.Album,
     /** Whether the stars behind the lyrics fly at the pace of the words. */
     val starSync: Boolean = true,
+    /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
+    val songMood: Boolean = true,
+    /** Whether themed words are felt as they are sung. */
+    val wordHaptics: Boolean = false,
     /** Whether the cover, title and progress show beside the lyrics. */
     val songInfo: Boolean = true,
     /** What shows for a moment when the next song starts while its details are hidden. */
     val songIntro: SongIntro = SongIntro.Automatic,
     val edgeLight: EdgeLight = EdgeLight.Blurred,
     val edgeLightColor: EdgeLightColor = EdgeLightColor.Album,
+    /** How strong the edge light is and how far it reaches, in percent of the most. */
+    val edgeLightStrength: Int = 60,
+    val edgeLightSize: Int = 60,
     val textSize: LyricTextSize = LyricTextSize.Normal,
 )
+
+val LyriSettings.edgeLightLook get() = EdgeLightLook(edgeLight, edgeLightColor, edgeLightStrength, edgeLightSize)
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
@@ -83,10 +98,14 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             tunnelSlow = preferences[SettingsKeys.TUNNEL_SLOW.key] ?: false,
             tunnelBackdrop = preferences[SettingsKeys.TUNNEL_BACKDROP.key]?.let { name -> TunnelBackdrop.entries.firstOrNull { it.name == name } } ?: TunnelBackdrop.Album,
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
+            songMood = preferences[SettingsKeys.SONG_MOOD.key] ?: true,
+            wordHaptics = preferences[SettingsKeys.WORD_HAPTICS.key] ?: false,
             songInfo = preferences[SettingsKeys.SONG_INFO.key] ?: true,
             songIntro = preferences[SettingsKeys.SONG_INTRO.key]?.let { name -> SongIntro.entries.firstOrNull { it.name == name } } ?: SongIntro.Automatic,
             edgeLight = preferences[SettingsKeys.EDGE_LIGHT.key]?.let { name -> EdgeLight.entries.firstOrNull { it.name == name } } ?: EdgeLight.Blurred,
             edgeLightColor = preferences[SettingsKeys.EDGE_LIGHT_COLOR.key]?.let { name -> EdgeLightColor.entries.firstOrNull { it.name == name } } ?: EdgeLightColor.Album,
+            edgeLightStrength = preferences[SettingsKeys.EDGE_LIGHT_STRENGTH.key]?.takeIf { it in EDGE_LIGHT_RANGE } ?: 60,
+            edgeLightSize = preferences[SettingsKeys.EDGE_LIGHT_SIZE.key]?.takeIf { it in EDGE_LIGHT_RANGE } ?: 60,
             textSize = preferences[SettingsKeys.TEXT_SIZE.key]?.let { name -> LyricTextSize.entries.firstOrNull { it.name == name } } ?: LyricTextSize.Normal,
         )
 
@@ -109,10 +128,14 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.TUNNEL_SLOW) { it.tunnelSlow }
             put(SettingsKeys.TUNNEL_BACKDROP) { it.tunnelBackdrop.name }
             put(SettingsKeys.STAR_SYNC) { it.starSync }
+            put(SettingsKeys.SONG_MOOD) { it.songMood }
+            put(SettingsKeys.WORD_HAPTICS) { it.wordHaptics }
             put(SettingsKeys.SONG_INFO) { it.songInfo }
             put(SettingsKeys.SONG_INTRO) { it.songIntro.name }
             put(SettingsKeys.EDGE_LIGHT) { it.edgeLight.name }
             put(SettingsKeys.EDGE_LIGHT_COLOR) { it.edgeLightColor.name }
+            put(SettingsKeys.EDGE_LIGHT_STRENGTH) { it.edgeLightStrength }
+            put(SettingsKeys.EDGE_LIGHT_SIZE) { it.edgeLightSize }
             put(SettingsKeys.TEXT_SIZE) { it.textSize.name }
         }
     }

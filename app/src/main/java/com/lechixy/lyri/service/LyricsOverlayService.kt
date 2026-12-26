@@ -86,7 +86,7 @@ class LyricsOverlayService : Service() {
         scope.launch { look().collect { window.update(it) } }
         val playing = session.uiState.map { it is NowPlayingUiState.Playing && it.nowPlaying.speed > 0f }.distinctUntilChanged()
         scope.launch {
-            combine(playing, onScreen.value, screenOn) { plays, seen, on -> Triple(plays, seen, on) }.collectLatest { (plays, seen, on) ->
+            combine(playing, onScreen.any, screenOn) { plays, seen, on -> Triple(plays, seen, on) }.collectLatest { (plays, seen, on) ->
                 if (seen || !on) window.hide()
                 else if (plays) {
                     if (!window.show()) stopSelf()

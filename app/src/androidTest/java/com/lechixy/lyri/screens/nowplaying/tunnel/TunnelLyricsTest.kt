@@ -25,6 +25,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -165,7 +166,13 @@ class TunnelLyricsTest {
         fun string(id: Int, vararg args: Any) = context.getString(id, *args)
         button(string(R.string.star_sync)).assertDoesNotExist()
         button(string(R.string.tunnel_view)).assertIsDisplayed().performClick()
-        button(string(R.string.tunnel_backdrop, string(R.string.tunnel_backdrop_album), string(R.string.tunnel_backdrop_tint))).performClick()
+        button(string(R.string.tunnel_backdrop, string(R.string.tunnel_backdrop_album))).performClick()
+        run(600)
+        compose.onNodeWithText(string(R.string.tunnel_backdrop_tint)).performClick()
+        run(50)
+        assertEquals("Tint", calls.last())
+        androidx.test.espresso.Espresso.pressBack()
+        run(600)
         button(string(R.string.tunnel_fullscreen)).performClick()
         run(50)
         assertEquals(listOf("tunnel false", "Tint"), calls)

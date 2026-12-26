@@ -36,12 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lechixy.lyri.R
 import com.lechixy.lyri.components.settings.SettingAction
 import com.lechixy.lyri.components.settings.SettingDropdown
+import com.lechixy.lyri.components.settings.SettingSlider
 import com.lechixy.lyri.components.settings.SettingSwitch
 import com.lechixy.lyri.components.settings.SettingsContentWidth
 import com.lechixy.lyri.components.settings.SettingsExpander
 import com.lechixy.lyri.components.settings.SettingsTopBar
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.romanize.WritingSystem
+import com.lechixy.lyri.data.settings.EDGE_LIGHT_RANGE
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.LyriSettings
@@ -52,9 +54,11 @@ import com.lechixy.lyri.data.settings.ThemeMode
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.screens.nowplaying.label
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
+import com.lechixy.lyri.screens.nowplaying.motion.wordVibrator
 import com.lechixy.lyri.screens.nowplaying.rememberTunnel
 import com.lechixy.lyri.util.LanguageUtils
 import com.lechixy.lyri.util.openNotificationAccess
+import com.lechixy.lyri.util.openScreenSaver
 import java.text.Normalizer
 import java.util.Locale
 
@@ -87,6 +91,8 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
     val source = SettingsDestinations.SOURCE
     val appearance = SettingsDestinations.APPEARANCE
     val backup = LocalSettingsBackupActions.current
+    val device = LocalContext.current
+    val vibrates = remember(device) { device.wordVibrator() != null }
     return listOfNotNull(
         SettingsEntry("language", R.string.settings_app_language, null, general, R.string.settings_group_language) { LanguageSetting() },
         SettingsEntry("access", R.string.settings_access, R.string.permission_body, general, R.string.settings_access) { AccessSetting(viewModel) },
@@ -168,8 +174,20 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
                 description = stringResource(R.string.settings_star_sync_summary), icon = R.drawable.ic_star_sync,
             )
         },
+        SettingsEntry("song-mood", R.string.settings_song_mood, R.string.settings_song_mood_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.SONG_MOOD, stringResource(R.string.settings_song_mood),
+                description = stringResource(R.string.settings_song_mood_summary), icon = R.drawable.ic_mood,
+            )
+        },
+        SettingsEntry("word-haptics", R.string.settings_word_haptics, R.string.settings_word_haptics_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.WORD_HAPTICS, stringResource(R.string.settings_word_haptics),
+                description = stringResource(R.string.settings_word_haptics_summary), icon = R.drawable.ic_vibration,
+            )
+        }.takeIf { vibrates },
         SettingsEntry("edge-light", R.string.settings_edge_light, R.string.settings_edge_light_summary, appearance, R.string.settings_lyrics_section,
-            searchTerms = listOf(R.string.settings_edge_light_color) + EdgeLight.entries.map { it.label }) { EdgeLightSetting(viewModel) },
+            searchTerms = listOf(R.string.settings_edge_light_color, R.string.settings_edge_light_strength, R.string.settings_edge_light_size) + EdgeLight.entries.map { it.label }) { EdgeLightSetting(viewModel) },
         SettingsEntry("romanized", R.string.settings_romanized, R.string.settings_romanized_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = WritingSystem.entries.map { it.label }) { RomanizedSetting() },
         SettingsEntry("translate", R.string.settings_translate, R.string.settings_translate_summary, appearance, R.string.settings_lyrics_section) {
@@ -187,6 +205,10 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
         },
         SettingsEntry("tunnel", R.string.tunnel_view, R.string.settings_tunnel_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = listOf(R.string.settings_tunnel_backdrop) + TunnelBackdrop.entries.map { it.label }) { TunnelSetting(viewModel) },
+        SettingsEntry("stage", R.string.stage, R.string.settings_stage_summary, SettingsDestinations.FLOATING, R.string.settings_stage_section) {
+            val context = LocalContext.current
+            SettingAction(stringResource(R.string.stage), context::openScreenSaver, description = stringResource(R.string.settings_stage_summary), icon = R.drawable.ic_stage)
+        },
         SettingsEntry("pip", R.string.settings_pip, R.string.settings_pip_summary, SettingsDestinations.FLOATING, R.string.settings_pip_section) {
             SettingSwitch(
                 SettingsKeys.PIP, stringResource(R.string.settings_pip),
@@ -214,18 +236,6 @@ private val LyricTextSize.label: Int get() = when (this) {
     LyricTextSize.Normal -> R.string.text_size_normal
     LyricTextSize.Large -> R.string.text_size_large
     LyricTextSize.ExtraLarge -> R.string.text_size_extra_large
-}
-
-private val EdgeLight.label: Int get() = when (this) {
-    EdgeLight.Blurred -> R.string.edge_light_blurred
-    EdgeLight.Stripe -> R.string.edge_light_stripe
-    EdgeLight.Wave -> R.string.edge_light_wave
-    EdgeLight.Off -> R.string.option_off
-}
-
-private val EdgeLightColor.label: Int get() = when (this) {
-    EdgeLightColor.Album -> R.string.edge_light_album
-    EdgeLightColor.White -> R.string.edge_light_white
 }
 
 private val ThemeMode.label: Int get() = when (this) {
@@ -329,6 +339,9 @@ private fun EdgeLightSetting(viewModel: SettingsViewModel) {
             icon = R.drawable.ic_palette,
             enabled = settings?.edgeLight != EdgeLight.Off,
         )
+        for ((key, title) in listOf(SettingsKeys.EDGE_LIGHT_STRENGTH to R.string.settings_edge_light_strength, SettingsKeys.EDGE_LIGHT_SIZE to R.string.settings_edge_light_size)) {
+            SettingSlider(key, stringResource(title), EDGE_LIGHT_RANGE, settings?.edgeLight != EdgeLight.Off)
+        }
     }
 }
 

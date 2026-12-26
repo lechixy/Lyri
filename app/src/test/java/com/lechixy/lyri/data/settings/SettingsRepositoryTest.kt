@@ -88,7 +88,8 @@ class SettingsRepositoryTest {
 
     @Test fun edgeLightRoundTrips() = runTest {
         val repo = repository()
-        repo.update { it.copy(edgeLight = EdgeLight.Wave, edgeLightColor = EdgeLightColor.White) }
+        repo.update { it.copy(edgeLight = EdgeLight.Wave, edgeLightColor = EdgeLightColor.White, edgeLightStrength = 35, edgeLightSize = 80) }
+        assertEquals(EdgeLightLook(EdgeLight.Wave, EdgeLightColor.White, 35, 80), repo.settings.first().edgeLightLook)
         assertEquals(EdgeLight.Wave, repo.settings.first().edgeLight)
         assertEquals(EdgeLightColor.White, repo.settings.first().edgeLightColor)
         // A name that is no style is refused.
@@ -114,6 +115,8 @@ class SettingsRepositoryTest {
         assertEquals(defaults.songIntro.name, repo.get(SettingsKeys.SONG_INTRO).first())
         assertEquals(defaults.textSize.name, repo.get(SettingsKeys.TEXT_SIZE).first())
         assertEquals(defaults.edgeLight.name, repo.get(SettingsKeys.EDGE_LIGHT).first())
+        assertEquals(defaults.edgeLightStrength, repo.get(SettingsKeys.EDGE_LIGHT_STRENGTH).first())
+        assertEquals(defaults.edgeLightSize, repo.get(SettingsKeys.EDGE_LIGHT_SIZE).first())
         assertEquals(defaults.edgeLightColor.name, repo.get(SettingsKeys.EDGE_LIGHT_COLOR).first())
         assertEquals(defaults.tunnelBackdrop.name, repo.get(SettingsKeys.TUNNEL_BACKDROP).first())
         assertEquals(true, repo.get(SettingsKeys.TUNNEL.copy(defaultValue = true)).first())

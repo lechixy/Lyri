@@ -12,6 +12,7 @@ import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.playback.MediaSessionSource
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackSourceState
+import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.data.settings.TunnelBackdrop
@@ -108,6 +109,9 @@ class SettingsViewModel @Inject constructor(
     fun setTunnelSlow() = update { it.copy(tunnelSlow = true) }
     fun setTunnelBackdrop(backdrop: TunnelBackdrop) = update { it.copy(tunnelBackdrop = backdrop) }
     fun setStarSync(enabled: Boolean) = update { it.copy(starSync = enabled) }
+    fun setEdgeLight(look: EdgeLightLook) = update {
+        it.copy(edgeLight = look.style, edgeLightColor = look.color, edgeLightStrength = look.strength, edgeLightSize = look.size)
+    }
     fun setSongInfo(shown: Boolean) = update { it.copy(songInfo = shown) }
 
     /** Whether the tour was opened again from the settings. */
