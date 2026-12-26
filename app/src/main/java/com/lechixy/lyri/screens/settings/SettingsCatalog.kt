@@ -44,6 +44,7 @@ import com.lechixy.lyri.components.settings.SettingsTopBar
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.romanize.WritingSystem
 import com.lechixy.lyri.data.settings.EDGE_LIGHT_RANGE
+import com.lechixy.lyri.data.settings.CoverStyle
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.LyriSettings
@@ -201,6 +202,31 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
             SettingDropdown(
                 SettingsKeys.SONG_INTRO, stringResource(R.string.settings_song_intro), description = stringResource(R.string.settings_song_intro_summary),
                 options = SongIntro.entries.map { it.name to stringResource(it.label) }, icon = R.drawable.ic_song_info,
+            )
+        },
+        SettingsEntry("cover-style", R.string.settings_cover_style, R.string.settings_cover_style_summary, appearance, R.string.settings_lyrics_section,
+            searchTerms = CoverStyle.entries.map { it.label }) {
+            SettingDropdown(
+                SettingsKeys.COVER_STYLE, stringResource(R.string.settings_cover_style), description = stringResource(R.string.settings_cover_style_summary),
+                options = CoverStyle.entries.map { it.name to stringResource(it.label) }, icon = R.drawable.ic_record,
+            )
+        },
+        SettingsEntry("fullscreen-info", R.string.settings_fullscreen_info, R.string.settings_fullscreen_info_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.FULLSCREEN_INFO, stringResource(R.string.settings_fullscreen_info),
+                description = stringResource(R.string.settings_fullscreen_info_summary), icon = R.drawable.ic_fullscreen,
+            )
+        },
+        SettingsEntry("time-left", R.string.settings_time_left, R.string.settings_time_left_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.TIME_LEFT, stringResource(R.string.settings_time_left),
+                description = stringResource(R.string.settings_time_left_summary), icon = R.drawable.ic_lyrics_timing,
+            )
+        },
+        SettingsEntry("rolling-digits", R.string.settings_rolling_digits, R.string.settings_rolling_digits_summary, appearance, R.string.settings_lyrics_section) {
+            SettingSwitch(
+                SettingsKeys.ROLLING_DIGITS, stringResource(R.string.settings_rolling_digits),
+                description = stringResource(R.string.settings_rolling_digits_summary), icon = R.drawable.ic_numbers,
             )
         },
         SettingsEntry("tunnel", R.string.tunnel_view, R.string.settings_tunnel_summary, appearance, R.string.settings_lyrics_section,

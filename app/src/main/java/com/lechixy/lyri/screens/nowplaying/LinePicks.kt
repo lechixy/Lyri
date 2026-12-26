@@ -47,9 +47,9 @@ class LinePicks {
     fun lines(all: List<LyricRow>): List<LyricRow.Line> = rows.sorted().mapNotNull { all.getOrNull(it) as? LyricRow.Line }
 }
 
-/** What can be done with [count] picked lines. */
+/** What can be done with [count] picked lines. [onRecord] is null where the song cannot be moved to them. */
 @Composable
-internal fun PickedBar(count: Int, favorite: Boolean, accent: Color, onFavorite: () -> Unit, onShare: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PickedBar(count: Int, favorite: Boolean, accent: Color, onFavorite: () -> Unit, onShare: () -> Unit, onRecord: (() -> Unit)?, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(28.dp)
     val color = tinted(accent)
     Row(
@@ -65,5 +65,6 @@ internal fun PickedBar(count: Int, favorite: Boolean, accent: Color, onFavorite:
             )
         }
         IconButton(onShare) { Icon(painterResource(R.drawable.ic_share), stringResource(R.string.action_share), tint = color) }
+        if (onRecord != null) IconButton(onRecord) { Icon(painterResource(R.drawable.ic_record_screen), stringResource(R.string.record_screen), tint = color) }
     }
 }

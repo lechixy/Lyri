@@ -44,6 +44,9 @@ enum class LyricTextSize(val scale: Float) { Small(0.82f), Normal(1f), Large(1.2
 /** How wide the floating lyrics are. */
 enum class OverlaySize(val widthDp: Int) { Small(240), Medium(320), Large(420) }
 
+/** What the cover of the song is: a picture, the label of a record, or a record that is printed all over with it. */
+enum class CoverStyle { Cover, Vinyl, PictureDisc }
+
 /** [allowedPackages] null means every music app may drive the lyrics. */
 /** How the next song introduces itself: as suits the window, with its details and controls, as a small card, or not at all. */
 enum class SongIntro { Automatic, Details, Card, Off }
@@ -64,10 +67,19 @@ data class LyriSettings(
     val starSync: Boolean = true,
     /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
     val songMood: Boolean = true,
+    /** Whether each line shows what it means in the app's language. */
+    val translate: Boolean = false,
     /** Whether themed words are felt as they are sung. */
     val wordHaptics: Boolean = false,
     /** Whether the cover, title and progress show beside the lyrics. */
     val songInfo: Boolean = true,
+    /** The same in full screen, which is remembered on its own. */
+    val fullscreenInfo: Boolean = false,
+    val coverStyle: CoverStyle = CoverStyle.Cover,
+    /** Whether the time left shows in place of the song's length. */
+    val timeLeft: Boolean = false,
+    /** Whether the digits of the song's times roll as they change. */
+    val rollingDigits: Boolean = true,
     /** What shows for a moment when the next song starts while its details are hidden. */
     val songIntro: SongIntro = SongIntro.Automatic,
     val edgeLight: EdgeLight = EdgeLight.Blurred,
@@ -99,8 +111,13 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             tunnelBackdrop = preferences[SettingsKeys.TUNNEL_BACKDROP.key]?.let { name -> TunnelBackdrop.entries.firstOrNull { it.name == name } } ?: TunnelBackdrop.Album,
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
             songMood = preferences[SettingsKeys.SONG_MOOD.key] ?: true,
+            translate = preferences[SettingsKeys.TRANSLATE.key] ?: false,
             wordHaptics = preferences[SettingsKeys.WORD_HAPTICS.key] ?: false,
             songInfo = preferences[SettingsKeys.SONG_INFO.key] ?: true,
+            fullscreenInfo = preferences[SettingsKeys.FULLSCREEN_INFO.key] ?: false,
+            coverStyle = preferences[SettingsKeys.COVER_STYLE.key]?.let { name -> CoverStyle.entries.firstOrNull { it.name == name } } ?: CoverStyle.Cover,
+            timeLeft = preferences[SettingsKeys.TIME_LEFT.key] ?: false,
+            rollingDigits = preferences[SettingsKeys.ROLLING_DIGITS.key] ?: true,
             songIntro = preferences[SettingsKeys.SONG_INTRO.key]?.let { name -> SongIntro.entries.firstOrNull { it.name == name } } ?: SongIntro.Automatic,
             edgeLight = preferences[SettingsKeys.EDGE_LIGHT.key]?.let { name -> EdgeLight.entries.firstOrNull { it.name == name } } ?: EdgeLight.Blurred,
             edgeLightColor = preferences[SettingsKeys.EDGE_LIGHT_COLOR.key]?.let { name -> EdgeLightColor.entries.firstOrNull { it.name == name } } ?: EdgeLightColor.Album,
@@ -129,8 +146,13 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.TUNNEL_BACKDROP) { it.tunnelBackdrop.name }
             put(SettingsKeys.STAR_SYNC) { it.starSync }
             put(SettingsKeys.SONG_MOOD) { it.songMood }
+            put(SettingsKeys.TRANSLATE) { it.translate }
             put(SettingsKeys.WORD_HAPTICS) { it.wordHaptics }
             put(SettingsKeys.SONG_INFO) { it.songInfo }
+            put(SettingsKeys.FULLSCREEN_INFO) { it.fullscreenInfo }
+            put(SettingsKeys.COVER_STYLE) { it.coverStyle.name }
+            put(SettingsKeys.TIME_LEFT) { it.timeLeft }
+            put(SettingsKeys.ROLLING_DIGITS) { it.rollingDigits }
             put(SettingsKeys.SONG_INTRO) { it.songIntro.name }
             put(SettingsKeys.EDGE_LIGHT) { it.edgeLight.name }
             put(SettingsKeys.EDGE_LIGHT_COLOR) { it.edgeLightColor.name }

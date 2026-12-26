@@ -58,7 +58,8 @@ class OverlayWindowTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val file = File(context.cacheDir, "overlay-test.preferences_pb").also { it.delete() }
+    // A name of its own for each test: the last one's store may still be closing.
+    private val file = File(context.cacheDir, "overlay-test-${System.nanoTime()}.preferences_pb")
     private val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { file })
     private var closed = 0
     private lateinit var window: OverlayWindow

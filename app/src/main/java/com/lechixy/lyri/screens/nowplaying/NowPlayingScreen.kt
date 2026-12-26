@@ -122,7 +122,8 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), page: NowPla
     val actions = remember(settings, page) {
         LyricsActions(
             settings::setTunnel, settings::setTunnelSlow, settings::setTunnelBackdrop, settings::setStarSync, settings::setSongInfo,
-            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite, settings::setEdgeLight,
+            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite, settings::setEdgeLight, settings::setTranslate, settings::setTimeLeft,
+            settings::setFullscreenInfo, settings::setCoverStyle,
         )
     }
     // The small window shows its own lyrics over the page.
@@ -183,16 +184,21 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     val words = remember(state.lyrics) { (state.lyrics as? LyricsUiState.Timed)?.let { wordStarts(it.rows) } ?: longArrayOf() }
     val mood = remember(state.lyrics) { (state.lyrics as? LyricsUiState.Timed)?.let { songMood(it.rows) } }
     val playing = nowPlaying.speed > 0f
-    if (settings.wordHaptics) WordHaptics((state.lyrics as? LyricsUiState.Timed)?.rows, playing) { positionProvider() - state.offsetMs }
+    // Another song, or other words for it, ends the recording.
+    var take by remember(nowPlaying.songKey(), (state.lyrics as? LyricsUiState.Timed)?.rows) { mutableStateOf<Take?>(null) }
+    if (settings.wordHaptics && take == null) WordHaptics((state.lyrics as? LyricsUiState.Timed)?.rows, playing) { positionProvider() - state.offsetMs }
     val pulse = { wordPulse(words, positionProvider() - state.offsetMs) }
-    val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse)
+    val look = rememberCoverLook(settings.coverStyle, album, playing, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) positionProvider().toFloat() / nowPlaying.durationMs else 0f }
+    val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse, look::round)
     val timing = remember(nowPlaying.songKey()) { mutableStateOf(false) }
 
     var card by remember { mutableStateOf<LyricCardContent?>(null) }
     val sky = remember { TunnelSky() }
     val chrome = LocalLyriChrome.current
     val page = chrome ?: remember { LyriChrome() }
-    val edge = EdgeLightState(settings.edgeLightLook, !settings.songInfo || page.fullscreen, frameTime, pulse)
+    // Full screen remembers on its own whether the song's details show.
+    val details = if (page.fullscreen) settings.fullscreenInfo else settings.songInfo
+    val edge = EdgeLightState(settings.edgeLightLook, !details, frameTime, pulse)
     val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge, mood.takeIf { settings.songMood }) {
         val rows = (state.lyrics as? LyricsUiState.Timed)?.rows
         if (nowPlaying.speed == 0f) PAUSED_STARS
@@ -216,17 +222,35 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     }
     BackHandler(page.fullscreen) { page.fullscreen = false }
 
+    val recorded = take
+    val latest = rememberUpdatedState(state to settings)
+    DisposableEffect(page, recorded) {
+        if (recorded != null) page.over = {
+            val (song, look) = latest.value
+            RecordScreen(song, look, recorded, actions) { take = null }
+        }
+        onDispose { page.over = null }
+    }
+    // Nothing is drawn twice while the recording covers the page.
+    if (recorded != null) {
+        if (chrome == null) page.over?.invoke()
+        return
+    }
+
     AlbumTheme(album.takeIf { dark }, onBackdrop = cover != null || tunnel) { CompositionLocalProvider(LocalContentColor provides content) {
         if (chrome == null) NowPlayingBackdrop(backdrop.value, sky)
         // One share drives everything that full screen moves: the insets, the song and the room for the words.
         val full = animateFloatAsState(if (page.fullscreen) 1f else 0f, tween(if (motion) PANE_MS else 0, easing = FastOutSlowInEasing), label = "full screen")
         val flying = animateFloatAsState(if (tunnel) 1f else 0f, tween(if (motion) MOVE_MS else 0, easing = FastOutSlowInEasing), label = "to the tunnel")
-        val reveal = rememberSongReveal(settings.songInfo, motion)
+        val reveal = rememberSongReveal(details, motion)
+        val shown = { maxOf(reveal.share.value, reveal.peek.value) }
+        val bar = animateFloatAsState(if (page.barOver) 1f else 0f, tween(if (motion) 260 else 0, easing = FastOutSlowInEasing), label = "bar over the page")
         val safe = WindowInsets.safeDrawing
-        val insets = remember(safe) { ShrinkingInsets(safe, TopBarHeight) { 1 - full.value } }
-        BoxWithConstraints(Modifier.fillMaxSize().doubleTapsFullscreen(page, tunnel).windowInsetsPadding(insets).dragsSong(reveal, !page.fullscreen, actions.onSongInfo)) {
+        // The words may fill the whole screen, but the song's details keep clear of its edges and the camera.
+        val insets = remember(safe) { ShrinkingInsets(safe, TopBarHeight, { 1 - full.value }) { 1 - full.value * (1 - shown()) } }
+        BoxWithConstraints(Modifier.fillMaxSize().doubleTapsFullscreen(page, tunnel).windowInsetsPadding(insets).dragsSong(reveal, true, if (page.fullscreen) actions.onFullscreenInfo else actions.onSongInfo)) {
             val wide = maxWidth >= ExpandedWidth
-            val songCard = rememberSongCard(nowPlaying, songIntro(settings.songIntro, settings.songInfo, page.fullscreen), reveal, settings.songInfo && !page.fullscreen, motion)
+            val songCard = rememberSongCard(nowPlaying, songIntro(settings.songIntro, details), reveal, details, motion)
             // The cover keeps its size while full screen comes and goes.
             var coverSize by remember { mutableStateOf(0.dp) }
             // The cover makes room for the title, the progress and the controls under it; on a low window it stands beside the title.
@@ -242,38 +266,40 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
             val listWidth = if (wide) rememberListWidth(state.lyrics, maxWidth - songWidth - SongStart - SongEnd - ListGap) else maxWidth
             val glidingWidth = animateDpAsState(listWidth, tween(if (motion) MOVE_MS else 0, easing = FastOutSlowInEasing), label = "list width")
             SongLayout(
-                wide, reveal, { maxOf(reveal.share.value * (1 - full.value), reveal.peek.value) }, { flying.value }, { glidingWidth.value },
+                wide, reveal, shown, { flying.value }, { glidingWidth.value },
+                // Beside the words it stays in the middle as the top bar goes; above them it makes way while the bar is back.
+                down = { if (!wide) TopBarHeight * bar.value else if (low) 0.dp else TopBarHeight / 2 * full.value },
                 song = {
                     // The cover starts under the app's name, and as much room is left below as the top bar takes above.
                     if (wide) Column(Modifier.padding(start = SongStart, end = SongEnd, bottom = if (low) 0.dp else TopBarHeight).width(songWidth).notesTouches(reveal), verticalArrangement = Arrangement.Center) {
                         if (low) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Artwork(cover?.image, 10.dp, Modifier.size(coverSize).then(aura))
+                            Cover(cover?.image, 10.dp, look, Modifier.size(coverSize).then(aura), actions.onCoverStyle)
                             Spacer(Modifier.width(14.dp))
                             TrackInfo(nowPlaying, 18.sp, 1, Modifier.weight(1f))
                         } else {
-                            Artwork(cover?.image, 18.dp, Modifier.size(coverSize).then(aura))
+                            Cover(cover?.image, 18.dp, look, Modifier.size(coverSize).then(aura), actions.onCoverStyle)
                             Spacer(Modifier.height(28.dp))
                             TrackInfo(nowPlaying, 27.sp, 2, Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
                         }
-                        Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek)
+                        Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek, timeLeft = settings.timeLeft, rolling = settings.rollingDigits, onTimeLeft = actions.onTimeLeft)
                         if (!low) Spacer(Modifier.height(8.dp))
                         SongControls(nowPlaying, timed, state.offsetMs, actions, accent, timing = timing)
                     } else Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Artwork(cover?.image, 12.dp, Modifier.size(68.dp).then(aura))
+                        Cover(cover?.image, 12.dp, look, Modifier.size(68.dp).then(aura), actions.onCoverStyle)
                         Spacer(Modifier.width(16.dp))
                         TrackInfo(nowPlaying, 20.sp, 1, Modifier.weight(1f))
                     }
                 },
                 progress = {
                     if (!wide) Column(Modifier.fillMaxWidth().notesTouches(reveal).padding(start = 20.dp, end = 20.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek)
+                        Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek, timeLeft = settings.timeLeft, rolling = settings.rollingDigits, onTimeLeft = actions.onTimeLeft)
                         SongControls(nowPlaying, timed, state.offsetMs, actions, accent, Modifier.widthIn(max = 420.dp), timing)
                     }
                 },
                 lyrics = {
                     Box(Modifier.fillMaxSize()) {
-                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, album, { lines, themes, song -> card = LyricCardContent(lines, themes, song.title, song.artist, cover?.album ?: DefaultAlbumColors, cover?.image) }, Modifier.fillMaxSize())
+                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, album, { lines -> take = Take(lines.first().startMs, lines.last().endMs) }, { lines, themes, song -> card = LyricCardContent(lines, themes, song.title, song.artist, cover?.album ?: DefaultAlbumColors, cover?.image) }, Modifier.fillMaxSize())
                         // In the middle of the words: a list may be narrower than its place.
                         Box(if (tunnel) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                             PlaybackSign(nowPlaying, album, motion)
@@ -412,6 +438,7 @@ private fun LyricsStage(
     onRetry: () -> Unit,
     listWidth: Dp,
     album: AlbumColors,
+    onRecord: (List<LyricRow.Line>) -> Unit,
     onShare: (List<LyricRow.Line>, Map<String, ThemeStyle>, NowPlaying) -> Unit,
     modifier: Modifier,
 ) {
@@ -439,16 +466,16 @@ private fun LyricsStage(
             contentAlignment = Alignment.Center,
         ) {
             when (val lyrics = shown.lyrics) {
-                LyricsUiState.Loading -> if (!tunnel) LateSkeleton(motion)
+                LyricsUiState.Loading -> if (!tunnel) LateSkeleton(motion, position)
                 is LyricsUiState.Timed -> TimedLyrics(lyrics, position, settings, tunnel, actions.onTunnelSlow, motion, accent, sky, Modifier.fillMaxSize(), listWidth, onSeek) { lines, close ->
                     val line = FavoriteLine(
                         song.title, song.artist, lines.joinToString("\n") { it.line.text }, System.currentTimeMillis(),
                         album.primary.toArgb(), album.secondary.toArgb(), album.tertiary.toArgb(),
                     )
-                    PickedBar(lines.size, line.id in favorites, accent, { actions.onFavorite(line) }, { onShare(lines, lyrics.themes, song) }, close)
+                    PickedBar(lines.size, line.id in favorites, accent, { actions.onFavorite(line) }, { onShare(lines, lyrics.themes, song) }, { onRecord(lines) }.takeIf { song.controls.seek && song.controls.playPause }, close)
                 }
                 is LyricsUiState.Plain -> PlainLyrics(lyrics, accent, motion, settings.particles, Modifier.fillMaxSize())
-                LyricsUiState.Instrumental -> CenteredText(stringResource(R.string.lyrics_instrumental))
+                LyricsUiState.Instrumental -> InstrumentalStage(song.title, album, accent, song.speed > 0f, motion, frameTime)
                 LyricsUiState.Missing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CenteredText(stringResource(R.string.lyrics_missing))
                     Button(onClick = actions.onSearch) { Text(stringResource(R.string.lyrics_search)) }
@@ -475,15 +502,17 @@ private fun LyricsStage(
 
 /** Lyrics from the store are there at once; the loading bars show only when they take longer. */
 private const val LOADING_SHOWS_MS = 350L
+/** By then a song has usually had a few lines, which stand above the current one. */
+private const val INTO_SONG_MS = 20_000L
 
 @Composable
-private fun LateSkeleton(motion: Boolean) {
+private fun LateSkeleton(motion: Boolean, position: () -> Long) {
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(LOADING_SHOWS_MS)
         late = true
     }
-    AnimatedVisibility(late, enter = fadeIn(tween(500))) { LyricsSkeleton(motion, Modifier.fillMaxSize()) }
+    AnimatedVisibility(late, enter = fadeIn(tween(500))) { LyricsSkeleton(motion, remember { position() > INTO_SONG_MS }, Modifier.fillMaxSize()) }
 }
 
 @Composable

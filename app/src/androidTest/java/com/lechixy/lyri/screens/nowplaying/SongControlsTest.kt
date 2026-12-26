@@ -1,12 +1,18 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +22,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -179,6 +186,50 @@ class SongControlsTest {
         position = 70_000
         compose.waitForIdle()
         compose.onNodeWithText("1:10").assertIsDisplayed()
+    }
+
+    /** A tap on either time switches the right one between the song's length and the time left; the two always add up. */
+    @Test fun aTapOnATimeShowsTheTimeLeft() {
+        var left by mutableStateOf(false)
+        var position by mutableLongStateOf(50_900L)
+        val song = song(0f, PlaybackControls(seek = true))
+        compose.setContent { LyriTheme { Progress(song, { position }, { 0 }, Color.Red, Modifier.width(300.dp), timeLeft = left, onTimeLeft = { left = it }) } }
+        compose.onNodeWithText("1:40").performClick()
+        compose.onNodeWithText("0:50").assertIsDisplayed()
+        compose.onNodeWithText("\u22120:50").assertIsDisplayed()
+        position = 51_000
+        compose.onNodeWithText("0:51").assertIsDisplayed()
+        compose.onNodeWithText("\u22120:49").assertIsDisplayed()
+        compose.onNodeWithText("0:51").performClick()
+        compose.onNodeWithText("1:40").assertIsDisplayed()
+        assertFalse(left)
+    }
+
+    /** Only while it is wanted does a digit move; either way the time ends up looking the same. */
+    @Test fun digitsRollOnlyWhenWanted() {
+        var rolling by mutableStateOf(true)
+        var position by mutableLongStateOf(59_000L)
+        compose.setContent { LyriTheme(darkTheme = true) { Box(Modifier.background(Color.Black).padding(40.dp).testTag("times")) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) { Progress(song(0f, PlaybackControls()), { position }, { 0 }, Color.Red, Modifier.width(300.dp), timeLeft = true, rolling = rolling) }
+        } } }
+        fun look() = compose.onNodeWithTag("times").captureToImage().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        fun change(to: Long): List<android.graphics.Bitmap> {
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            position = to
+            val frames = List(8) { compose.mainClock.advanceTimeBy(48); look() }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            return frames + look()
+        }
+        val rolled = change(60_000)
+        rolled.forEachIndexed { index, frame -> java.io.File(context.getExternalFilesDir(null), "digits-$index.png").outputStream().use { frame.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        assertFalse(rolled[1].sameAs(rolled.last()))
+        change(59_000)
+        rolling = false
+        val still = change(60_000)
+        assertTrue(still[1].sameAs(still.last()))
+        assertTrue(still.last().sameAs(rolled.last()))
     }
 
     /** Sending to everyone takes a tap of its own and a yes. */

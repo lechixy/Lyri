@@ -22,26 +22,17 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,7 +40,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,23 +55,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.R
@@ -95,6 +79,7 @@ import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricsTiming
 import com.lechixy.lyri.data.lyrics.timing
 import com.lechixy.lyri.components.LocalLyriChrome
+import com.lechixy.lyri.data.settings.CoverStyle
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
@@ -135,6 +120,10 @@ class LyricsActions(
     val favorites: Flow<Set<FavoriteId>> = emptyFlow(),
     val onFavorite: (FavoriteLine) -> Unit = {},
     val onEdgeLight: (EdgeLightLook) -> Unit = {},
+    val onTranslate: (Boolean) -> Unit = {},
+    val onTimeLeft: (Boolean) -> Unit = {},
+    val onFullscreenInfo: (Boolean) -> Unit = {},
+    val onCoverStyle: (CoverStyle) -> Unit = {},
 )
 
 /**
@@ -230,6 +219,8 @@ class LyricsControlsState(
 @Composable
 fun LyricsControls(state: LyricsControlsState) {
     val settings = state.settings
+    // Six buttons and the app's name just fit on a small phone.
+    val gap = if (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 400.dp) 4.dp else 8.dp
     Row(verticalAlignment = Alignment.CenterVertically) {
         FadingButton(state.tunnel) {
             BarButton(
@@ -238,25 +229,23 @@ fun LyricsControls(state: LyricsControlsState) {
                 { state.onFullscreen(!state.fullscreen) }, state.fullscreen, state.accent,
             )
         }
-        Spacer(Modifier.width(BarGap))
-        // In full screen there are no details to show, but the button keeps its place.
-        BarButton(
-            R.drawable.ic_song_info, stringResource(R.string.song_info), { state.actions.onSongInfo(!settings.songInfo) }, settings.songInfo, state.accent,
-            enabled = !state.fullscreen,
-        )
-        Spacer(Modifier.width(BarGap))
+        Spacer(Modifier.width(gap))
+        SongInfoButton(state)
+        Spacer(Modifier.width(gap))
         EdgeLightButton(state)
+        Spacer(Modifier.width(gap))
+        TranslateButton(state)
         // Lyrics with only one view have neither of these.
         AnimatedVisibility(
             state.timed || state.tunnel,
             enter = fadeIn(tween(BAR_FADE_MS)) + expandHorizontally(tween(260)), exit = fadeOut(tween(BAR_FADE_MS)) + shrinkHorizontally(tween(260)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Crossfade(state.tunnel, Modifier.padding(start = BarGap).size(BarButtonSize), tween(BAR_FADE_MS), label = "view's button") { tunnel ->
+                Crossfade(state.tunnel, Modifier.padding(start = gap).size(BarButtonSize), tween(BAR_FADE_MS), label = "view's button") { tunnel ->
                     if (tunnel) BackdropButton(state)
                     else BarButton(R.drawable.ic_star_sync, stringResource(R.string.star_sync), { state.actions.onStarSync(!settings.starSync) }, settings.starSync, state.accent)
                 }
-                Spacer(Modifier.width(BarGap))
+                Spacer(Modifier.width(gap))
                 BarButton(R.drawable.ic_tunnel, stringResource(R.string.tunnel_view), { state.actions.onTunnel(!state.tunnel) }, state.tunnel, state.accent)
             }
         }
@@ -264,9 +253,23 @@ fun LyricsControls(state: LyricsControlsState) {
 }
 
 @Composable
+private fun SongInfoButton(state: LyricsControlsState) {
+    val settings = state.settings
+    val shown = if (state.fullscreen) settings.fullscreenInfo else settings.songInfo
+    BubbleButton(R.drawable.ic_song_info, stringResource(R.string.song_info), shown, state.accent) {
+        SongInfoChoices(shown, state.fullscreen, settings.coverStyle, if (state.fullscreen) state.actions.onFullscreenInfo else state.actions.onSongInfo, state.actions.onCoverStyle, state.accent)
+    }
+}
+
+@Composable
 private fun EdgeLightButton(state: LyricsControlsState) = BubbleButton(
     R.drawable.ic_edge_light, stringResource(R.string.settings_edge_light), state.settings.edgeLight != EdgeLight.Off, state.accent,
 ) { EdgeLightChoices(state.settings.edgeLightLook, state.actions.onEdgeLight, state.accent) }
+
+@Composable
+private fun TranslateButton(state: LyricsControlsState) = BubbleButton(
+    R.drawable.ic_translate, stringResource(R.string.settings_translate), state.settings.translate, state.accent,
+) { TranslateChoices(state.settings.translate, state.tunnel, state.actions.onTranslate, state.accent) }
 
 @Composable
 private fun BackdropButton(state: LyricsControlsState) {
@@ -299,7 +302,6 @@ private fun FadingButton(shown: Boolean, button: @Composable () -> Unit) =
     AnimatedVisibility(shown, enter = fadeIn(tween(BAR_FADE_MS)), exit = fadeOut(tween(BAR_FADE_MS))) { button() }
 
 private const val BAR_FADE_MS = 220
-private val BarGap = 8.dp
 
 val TunnelBackdrop.label: Int get() = when (this) {
     TunnelBackdrop.Album -> R.string.tunnel_backdrop_album
@@ -357,34 +359,6 @@ internal fun ModeNotice(timing: LyricsTiming, motion: Boolean, accent: Color, to
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             size = 18.dp,
         )
-    }
-}
-
-/** Shining bars in place of lyrics that are still loading. */
-@Composable
-fun LyricsSkeleton(motion: Boolean, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.lyrics_loading)
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val shine by transition.animateFloat(1f, 0f, infiniteRepeatable(tween(1600, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)), RepeatMode.Restart), label = "shine")
-    val color = LocalContentColor.current
-    Column(
-        modifier.semantics { contentDescription = label }.padding(start = 24.dp, end = 24.dp, top = 48.dp),
-        verticalArrangement = Arrangement.spacedBy(13.6.dp),
-    ) {
-        for (width in listOf(0.78f, 0.92f, 0.62f, 0.84f, 0.70f)) {
-            Spacer(Modifier.fillMaxWidth(width).height(22.dp).drawBehind {
-                // A gradient 2.3 times as wide as the bar slides across it.
-                val wide = size.width * 2.3f
-                val left = -(wide - size.width) * if (motion) shine else 0.5f
-                drawRoundRect(
-                    Brush.linearGradient(
-                        0.25f to color.copy(alpha = 0.08f), 0.45f to color.copy(alpha = 0.19f), 0.65f to color.copy(alpha = 0.08f),
-                        start = Offset(left, 0f), end = Offset(left + wide, size.height),
-                    ),
-                    cornerRadius = CornerRadius(6.dp.toPx()),
-                )
-            })
-        }
     }
 }
 

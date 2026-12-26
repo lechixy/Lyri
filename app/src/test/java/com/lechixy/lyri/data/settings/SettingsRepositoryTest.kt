@@ -86,6 +86,33 @@ class SettingsRepositoryTest {
         assertEquals(LyricTextSize.ExtraLarge, repo.settings.first().textSize)
     }
 
+    @Test fun translateRoundTrips() = runTest {
+        val repo = repository()
+        repo.update { it.copy(translate = true) }
+        assertEquals(true, repo.get(SettingsKeys.TRANSLATE).first())
+        assertEquals(true, repo.settings.first().translate)
+    }
+
+    /** Full screen remembers the song's details on its own. */
+    @Test fun coverAndFullScreenRoundTrip() = runTest {
+        val repo = repository()
+        assertEquals(CoverStyle.Cover, repo.settings.first().coverStyle)
+        repo.update { it.copy(coverStyle = CoverStyle.PictureDisc, fullscreenInfo = true, songInfo = false) }
+        val saved = repo.settings.first()
+        assertEquals(CoverStyle.PictureDisc, saved.coverStyle)
+        assertEquals(true to false, saved.fullscreenInfo to saved.songInfo)
+        repo.set(SettingsKeys.COVER_STYLE, "Unknown")
+        assertEquals(CoverStyle.PictureDisc, repo.settings.first().coverStyle)
+    }
+
+    @Test fun songTimesRoundTrip() = runTest {
+        val repo = repository()
+        assertEquals(false to true, repo.settings.first().run { timeLeft to rollingDigits })
+        repo.update { it.copy(timeLeft = true, rollingDigits = false) }
+        assertEquals(false to true, repo.get(SettingsKeys.ROLLING_DIGITS).first() to repo.get(SettingsKeys.TIME_LEFT).first())
+        assertEquals(true to false, repo.settings.first().run { timeLeft to rollingDigits })
+    }
+
     @Test fun edgeLightRoundTrips() = runTest {
         val repo = repository()
         repo.update { it.copy(edgeLight = EdgeLight.Wave, edgeLightColor = EdgeLightColor.White, edgeLightStrength = 35, edgeLightSize = 80) }
@@ -111,6 +138,7 @@ class SettingsRepositoryTest {
         assertEquals(defaults.themeMode.name, repo.get(SettingsKeys.THEME_MODE).first())
         assertEquals(defaults.dynamicColor, repo.get(SettingsKeys.DYNAMIC_COLOR).first())
         assertEquals(defaults.particles, repo.get(SettingsKeys.PARTICLES).first())
+        assertEquals(defaults.translate, repo.get(SettingsKeys.TRANSLATE).first())
         assertEquals(defaults.starSync, repo.get(SettingsKeys.STAR_SYNC).first())
         assertEquals(defaults.songIntro.name, repo.get(SettingsKeys.SONG_INTRO).first())
         assertEquals(defaults.textSize.name, repo.get(SettingsKeys.TEXT_SIZE).first())

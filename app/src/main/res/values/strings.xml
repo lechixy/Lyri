@@ -92,6 +92,21 @@
     <string name="song_intro_automatic">Automatic</string>
     <string name="song_intro_details">Details and controls</string>
     <string name="song_intro_card">Small card</string>
+    <string name="settings_cover_style">Cover</string>
+    <string name="settings_cover_style_summary">The cover as it is, as the label of a spinning record, or printed all over one. A tap on the cover changes it too.</string>
+    <string name="cover_style_cover">Cover</string>
+    <string name="cover_style_vinyl">Record</string>
+    <string name="cover_style_picture_disc">Picture disc</string>
+    <string name="cover_change">Change how the cover looks</string>
+    <string name="cover_description">Cover: %s</string>
+    <string name="settings_fullscreen_info">Song details in full screen</string>
+    <string name="settings_fullscreen_info_summary">Keeps the cover, the progress and the controls in sight in the tunnel\'s full screen.</string>
+    <string name="fullscreen_info_note">This choice is for full screen only.</string>
+    <string name="settings_time_left">Show the time left</string>
+    <string name="settings_time_left_summary">Beside the progress bar, the time left takes the place of the song\'s length. A tap on either time switches it too.</string>
+    <string name="settings_rolling_digits">Rolling digits</string>
+    <string name="settings_rolling_digits_summary">The digits of the song\'s times spring into place as they change.</string>
+    <string name="control_switch_time">Switch between length and time left</string>
     <string name="settings_song_mood">Mood of the song</string>
     <string name="settings_song_mood_summary">Rain, sparks or snow behind songs whose words keep coming back to them.</string>
     <string name="settings_word_haptics">Feel the words</string>
@@ -139,6 +154,8 @@
     <string name="widget_empty">Hold a line in the lyrics and tap the heart. It will show here.</string>
     <string name="settings_translate">Translate lyrics</string>
     <string name="settings_translate_summary">Shows what lyrics mean in the app\'s language, with Google Translate on this device. Each language is a download of about 30 MB over Wi-Fi. The lyrics stay here, but Google\'s ML Kit sends Google technical data about its use.</string>
+    <string name="translate_note">Shows under each line what it means in the app\'s language. Google Translate does it on this device: a language is a download of about 30 MB over Wi-Fi, and ML Kit sends Google technical data about its use.</string>
+    <string name="translate_in_list">The translation shows in the list, not in the tunnel.</string>
     <string name="lyrics_translation">Translation</string>
     <string name="studio">Time the lines</string>
     <string name="studio_tap">This line starts</string>
@@ -270,6 +287,13 @@
     <string name="library_try_field">A line of lyrics</string>
     <string name="library_try_example">My heart is on fire tonight</string>
     <string name="library_try_empty">No themed words in this line.</string>
+    <string name="record_screen">Recording screen</string>
+    <string name="record_hint">Start your device\'s screen recorder, then tap Start. The song plays from the first line you picked to the last. Trim the countdown off the video afterwards.</string>
+    <string name="record_span">In the song: %1$s – %2$s. If you add the sound to the video later, start it at %1$s.</string>
+    <string name="record_start">Start</string>
+    <string name="record_stop">End the recording</string>
+    <string name="record_look_tunnel">Tunnel</string>
+    <string name="record_look_lines">List</string>
     <plurals name="lines_picked">
         <item quantity="one">%d line</item>
         <item quantity="other">%d lines</item>
@@ -431,4 +455,17 @@
     <string name="welcome_backup_title">Been here before?</string>
     <string name="welcome_backup_body">If you have a Lyri backup, bring back your settings and your library. If not, just go on.</string>
     <string name="welcome_backup_found_body">I found a backup from last time. Your settings and your library can come back as you left them.</string>
+    <!-- Pairs: the first title goes with the first note. -->
+    <string-array name="instrumental_titles">
+        <item>This one speaks without words</item>
+        <item>No words, all feeling</item>
+        <item>The words are up to you</item>
+        <item>The microphone is on a break</item>
+    </string-array>
+    <string-array name="instrumental_notes">
+        <item>Lean back and leave the rest to the music.</item>
+        <item>This time the melody does the talking.</item>
+        <item>Humming along is more than welcome.</item>
+        <item>The stage belongs to the instruments.</item>
+    </string-array>
 </resources>

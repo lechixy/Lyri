@@ -29,10 +29,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.R
 import com.lechixy.lyri.components.settings.PercentSlider
 import com.lechixy.lyri.data.settings.EDGE_LIGHT_RANGE
+import com.lechixy.lyri.data.settings.CoverStyle
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.EdgeLightLook
@@ -66,28 +68,65 @@ internal fun EdgeLightChoices(look: EdgeLightLook, onLook: (EdgeLightLook) -> Un
     }
 }
 
+internal val CoverStyle.label: Int get() = when (this) {
+    CoverStyle.Cover -> R.string.cover_style_cover
+    CoverStyle.Vinyl -> R.string.cover_style_vinyl
+    CoverStyle.PictureDisc -> R.string.cover_style_picture_disc
+}
+
+private val CoverStyle.icon: Int get() = when (this) {
+    CoverStyle.Cover -> R.drawable.ic_cover
+    CoverStyle.Vinyl -> R.drawable.ic_record
+    CoverStyle.PictureDisc -> R.drawable.ic_picture_disc
+}
+
+/** Whether the song's details show, in full screen or out of it, and what its cover is. */
+@Composable
+internal fun SongInfoChoices(shown: Boolean, fullscreen: Boolean, style: CoverStyle, onShown: (Boolean) -> Unit, onStyle: (CoverStyle) -> Unit, accent: Color) = BubbleColumn(R.string.song_info) {
+    Choices { for (choice in listOf(false, true)) Choice(stringResource(if (choice) R.string.option_on else R.string.option_off), choice == shown, accent) { onShown(choice) } }
+    if (fullscreen) Text(
+        stringResource(R.string.fullscreen_info_note), Modifier.padding(horizontal = 8.dp), LocalContentColor.current.copy(alpha = 0.66f),
+        style = lyricTextStyle(12.5.sp, 520).copy(letterSpacing = 0.em, lineHeight = 1.35.em),
+    )
+    BubbleTitle(R.string.settings_cover_style)
+    Choices { CoverStyle.entries.forEach { Choice(stringResource(it.label), it == style, accent, icon = it.icon) { onStyle(it) } } }
+}
+
 /** What fills the tunnel behind the words. */
 @Composable
 internal fun BackdropChoices(backdrop: TunnelBackdrop, onBackdrop: (TunnelBackdrop) -> Unit, accent: Color) = BubbleColumn(R.string.settings_tunnel_backdrop) {
     Choices { TunnelBackdrop.entries.forEach { Choice(stringResource(it.label), it == backdrop, accent, icon = it.icon) { onBackdrop(it) } } }
 }
 
+/** Whether lines show what they mean. It says what turning it on does, as the language is a download. */
+@Composable
+internal fun TranslateChoices(on: Boolean, tunnel: Boolean, onTranslate: (Boolean) -> Unit, accent: Color) = BubbleColumn(R.string.settings_translate) {
+    val note = lyricTextStyle(12.5.sp, 520).copy(letterSpacing = 0.em, lineHeight = 1.35.em)
+    Choices { for (choice in listOf(false, true)) Choice(stringResource(if (choice) R.string.option_on else R.string.option_off), choice == on, accent) { onTranslate(choice) } }
+    if (tunnel) Text(stringResource(R.string.translate_in_list), Modifier.padding(horizontal = 8.dp), accent, style = note)
+    Text(stringResource(R.string.translate_note), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 2.dp), LocalContentColor.current.copy(alpha = 0.66f), style = note)
+}
+
 @Composable
 private fun BubbleColumn(title: Int, content: @Composable () -> Unit) =
     Column(Modifier.fillMaxWidth().padding(12.dp), Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(title), Modifier.padding(start = 8.dp), LocalContentColor.current.copy(alpha = 0.8f), style = lyricTextStyle(14.sp, 640), maxLines = 1)
+        BubbleTitle(title)
         content()
     }
 
 @Composable
-private fun Choices(enabled: Boolean = true, choices: @Composable RowScope.() -> Unit) = Row(
+private fun BubbleTitle(title: Int) =
+    Text(stringResource(title), Modifier.padding(start = 8.dp), LocalContentColor.current.copy(alpha = 0.8f), style = lyricTextStyle(14.sp, 640), maxLines = 1)
+
+@Composable
+internal fun Choices(enabled: Boolean = true, choices: @Composable RowScope.() -> Unit) = Row(
     Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.4f).background(LocalContentColor.current.copy(alpha = 0.07f), RoundedCornerShape(14.dp)).padding(3.dp).selectableGroup(),
     content = choices,
 )
 
 /** With an [icon] the label stands under it and may take two lines. */
 @Composable
-private fun RowScope.Choice(label: String, chosen: Boolean, accent: Color, enabled: Boolean = true, icon: Int? = null, onChoose: () -> Unit) {
+internal fun RowScope.Choice(label: String, chosen: Boolean, accent: Color, enabled: Boolean = true, icon: Int? = null, onChoose: () -> Unit) {
     val content = LocalContentColor.current.copy(alpha = if (chosen) 1f else 0.7f)
     val face by animateColorAsState(accent.copy(alpha = if (chosen) 0.3f else 0f), label = "face")
     Column(

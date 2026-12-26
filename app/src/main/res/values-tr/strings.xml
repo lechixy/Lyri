@@ -90,6 +90,21 @@
     <string name="song_intro_automatic">Otomatik</string>
     <string name="song_intro_details">Bilgiler ve kontroller</string>
     <string name="song_intro_card">Küçük kart</string>
+    <string name="settings_cover_style">Albüm kapağı</string>
+    <string name="settings_cover_style_summary">Kapak olduğu gibi, dönen bir plağın etiketinde veya plağın tamamında görünür. Kapağa dokunmak da bunu değiştirir.</string>
+    <string name="cover_style_cover">Kapak</string>
+    <string name="cover_style_vinyl">Plak</string>
+    <string name="cover_style_picture_disc">Resimli plak</string>
+    <string name="cover_change">Kapağın görünümünü değiştir</string>
+    <string name="cover_description">Albüm kapağı: %s</string>
+    <string name="settings_fullscreen_info">Tam ekranda şarkı bilgileri</string>
+    <string name="settings_fullscreen_info_summary">Tünelin tam ekranında kapağı, ilerlemeyi ve kontrolleri gösterir.</string>
+    <string name="fullscreen_info_note">Bu seçim yalnızca tam ekran için geçerlidir.</string>
+    <string name="settings_time_left">Kalan süreyi göster</string>
+    <string name="settings_time_left_summary">İlerleme çubuğunun yanında şarkının süresi yerine kalan süre görünür. Sürelerden birine dokunmak da bunu değiştirir.</string>
+    <string name="settings_rolling_digits">Kayan rakamlar</string>
+    <string name="settings_rolling_digits_summary">Şarkı sürelerinde değişen rakamlar yaylanarak yerine oturur.</string>
+    <string name="control_switch_time">Toplam ve kalan süre arasında geçiş yap</string>
     <string name="settings_song_mood">Şarkının havası</string>
     <string name="settings_song_mood_summary">Sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında yağmur, kıvılcım veya kar.</string>
     <string name="settings_word_haptics">Kelimeyi hisset</string>
@@ -137,6 +152,8 @@
     <string name="widget_empty">Sözlerde bir satıra uzun bas ve kalbe dokun. Burada görünür.</string>
     <string name="settings_translate">Sözleri çevir</string>
     <string name="settings_translate_summary">Sözlerin uygulamanın dilindeki anlamını cihazdaki Google Translate ile gösterir. Her dil Wi-Fi üzerinden yaklaşık 30 MB indirir. Sözler cihazda kalır, ama Google\'ın ML Kit\'i kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
+    <string name="translate_note">Her satırın altında uygulamanın dilindeki anlamını gösterir. Çeviriyi cihazdaki Google Translate yapar: her dil Wi-Fi üzerinden yaklaşık 30 MB indirir ve ML Kit, kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
+    <string name="translate_in_list">Çeviri tünelde değil, liste görünümünde çıkar.</string>
     <string name="lyrics_translation">Çeviri</string>
     <string name="studio">Satırları zamanla</string>
     <string name="studio_tap">Bu satır başlıyor</string>
@@ -265,6 +282,13 @@
     <string name="library_try_field">Bir söz satırı</string>
     <string name="library_try_example">Bu gece kalbim yanıyor</string>
     <string name="library_try_empty">Bu satırda temalı kelime yok.</string>
+    <string name="record_screen">Kayıt ekranı</string>
+    <string name="record_hint">Önce cihazının ekran kaydını başlat, sonra Başlat\'a dokun. Şarkı, seçtiğin ilk satırdan son satıra kadar çalar. Baştaki geri sayımı sonradan videodan kırp.</string>
+    <string name="record_span">Şarkıda: %1$s – %2$s. Sesi videoya sonradan eklersen %1$s konumundan başlat.</string>
+    <string name="record_start">Başlat</string>
+    <string name="record_stop">Kaydı bitir</string>
+    <string name="record_look_tunnel">Tünel</string>
+    <string name="record_look_lines">Liste</string>
     <plurals name="lines_picked">
         <item quantity="one">%d satır</item>
         <item quantity="other">%d satır</item>
@@ -423,4 +447,17 @@
     <string name="welcome_backup_title">Daha önce tanıştık mı?</string>
     <string name="welcome_backup_body">Bir Lyri yedeğin varsa ayarlarını ve kütüphaneni geri getir. Yoksa devam et.</string>
     <string name="welcome_backup_found_body">Geçen seferden bir yedek buldum. Ayarların ve kütüphanen bıraktığın gibi geri gelebilir.</string>
+    <!-- Pairs: the first title goes with the first note. -->
+    <string-array name="instrumental_titles">
+        <item>Bu şarkı sözsüz anlatıyor</item>
+        <item>Söz yok, his çok</item>
+        <item>Sözler bu sefer sende</item>
+        <item>Mikrofon molada</item>
+    </string-array>
+    <string-array name="instrumental_notes">
+        <item>Arkana yaslan, gerisini müziğe bırak.</item>
+        <item>Bu kez melodi konuşuyor.</item>
+        <item>Mırıldanarak eşlik etmek serbest.</item>
+        <item>Sahne enstrümanların.</item>
+    </string-array>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +27,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +74,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackOrigin
+import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 
 /*
  * The song beside or above its lyrics: cover, title and progress. It uses the lyrics' own type and the album's accent,
@@ -85,7 +89,7 @@ internal fun NowPlaying.songKey() = SongKey(title, artist, album)
 internal fun lyricTextStyle(size: TextUnit, weight: Int = 720) =
     TextStyle(fontSize = size, fontWeight = FontWeight(weight), letterSpacing = (-0.025).em, lineHeight = 1.18.em)
 
-/** The cover; [coverAura] lights it from behind. */
+/** The picture of the [Cover]; [coverAura] lights it from behind. */
 @Composable
 internal fun Artwork(cover: ImageBitmap?, radius: Dp, modifier: Modifier) {
     val shape = RoundedCornerShape(radius)
@@ -171,12 +175,13 @@ private const val SCRUB_HOLD_MS = 400L
 
 /**
  * The song's progress in the album's colour; [timeProvider] is a running clock read on every frame. With [onSeek] a tap or
- * a drag on the bar moves the song when the finger is lifted.
+ * a drag on the bar moves the song when the finger is lifted. With [timeLeft] the time left stands in place of the length;
+ * a tap on either time asks [onTimeLeft] for the other. Their digits roll while [rolling].
  */
 @Composable
 internal fun Progress(
     nowPlaying: NowPlaying, positionProvider: () -> Long, timeProvider: () -> Long, accent: Color, modifier: Modifier = Modifier,
-    onSeek: ((Long) -> Unit)? = null,
+    onSeek: ((Long) -> Unit)? = null, timeLeft: Boolean = false, rolling: Boolean = true, onTimeLeft: ((Boolean) -> Unit)? = null,
 ) {
     if (nowPlaying.durationMs <= 0) return
     val glide = remember { ProgressGlide() }
@@ -228,8 +233,17 @@ internal fun Progress(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val style = lyricTextStyle(13.sp, 600).copy(fontFeatureSettings = "tnum", letterSpacing = 0.em)
             val color = LocalContentColor.current.copy(alpha = 0.68f)
-            Text(formatTime(scrub?.let { (it * duration).toLong() } ?: positionProvider()), style = style, color = color)
-            Text(formatTime(duration), style = style, color = color)
+            val position by rememberUpdatedState(positionProvider)
+            // Whole seconds, so that both times change together and only then.
+            val seconds by remember(song, duration) { derivedStateOf { (scrub?.let { (it * duration).toLong() } ?: position()) / 1000 } }
+            // Under the finger they follow at once.
+            val rolls = rolling && scrub == null && rememberMotionAllowed(particles = true)
+            val interactions = remember { MutableInteractionSource() }
+            val switch = if (onTimeLeft == null) Modifier else Modifier.yieldsTo(interactions, rolls)
+                .clickable(interactions, null, onClickLabel = stringResource(R.string.control_switch_time)) { onTimeLeft(!timeLeft) }
+            RollingTime(seconds, formatTime(seconds * 1000), style, color, rolls, switch)
+            val left = (duration / 1000 - seconds).coerceAtLeast(0)
+            RollingTime(if (timeLeft) left else duration / 1000, if (timeLeft) "\u2212" + formatTime(left * 1000) else formatTime(duration), style, color, rolls, switch)
         }
     }
 }

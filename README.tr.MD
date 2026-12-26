@@ -41,15 +41,16 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Kelime kelime eşlik et:** sözler sesle birlikte dolar, geri vokaller kendi satırında, ikinci şarkıcının satırları karşı tarafta durur.
 - **Kelimelerin canlanışını izle:** Türkçe ve İngilizce 400'den fazla kelime teması; her birinin kendi renkleri, sembolleri ve harf hareketleri var.
 - **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm.
+- **Plağı koy:** kapağa dokun; dönen bir plağa veya resimli plağa dönüşsün, iğnesi şarkıyı takip etsin.
 - **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak. Şiddetini ve kapladığı yeri üst çubuktan ayarla.
 - **Şarkının havasını gör:** sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında camda yağmur, kıvılcım veya kar.
 - **Kelimeyi hisset:** titreşim motoru olan cihazlarda temalı kelimeler söylenirken titreşebilir: kalp atar, gök gürler. Sen açana kadar kapalıdır.
 - **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler.
-- **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi. Sen açana kadar kapalıdır.
+- **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi. Üst çubuktan veya ayarlardan sen açana kadar kapalıdır.
 - **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin. Kendi sözlerini dosyadan veya panodan getirebilir, satırları şarkıya dokunarak kendin zamanlayabilir ve istersen LRCLIB'de paylaşabilirsin.
 - **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde, hızlı ayarlarda kendi kutucuğu olan küçük bir kart. Dört yazı boyutu her mesafeye uyar.
 - **Sahneye koy:** Lyri'yi ekran koruyucu olarak seç; cihaz şarj olurken kapağı, saati ve büyük sözleri göster.
-- **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya albümün renklerinde bir resim olarak paylaş. Ana ekran widget'ı her gün bir favorini gösterir.
+- **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya albümün renklerinde bir resim olarak paylaş. Ya da kayıt ekranını aç: geri sayıp yalnızca o satırları çalan, düğmesiz ve dikey bir görüntü; ekran kaydedicinle kaydet. Ana ekran widget'ı her gün bir favorini gösterir.
 - **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
 - **Düzenini koru:** ayarların, kütüphanen, favori satırların ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
 - **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.

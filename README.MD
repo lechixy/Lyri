@@ -41,15 +41,16 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Sing along word by word:** lyrics fill with the voice, backing vocals have their own line, and a second singer's lines stand on the other side.
 - **Watch words come alive:** more than 400 word themes in English and Turkish with their own colours, symbols, and letter motions.
 - **Fly through the tunnel:** a full-screen view where lyrics come toward you word by word.
+- **Put a record on:** tap the cover to turn it into a spinning record or a picture disc, whose needle follows the song.
 - **Light up the edges:** light around the screen swells with the words, as a blur, a stripe, or a wave. Set its strength and size right from the top bar.
 - **See the mood of the song:** rain on the glass, sparks, or snow behind songs whose words keep coming back to them.
 - **Feel the words:** on devices with a vibration motor, themed words can vibrate as they are sung: a heart beats, thunder strikes. Off until you turn it on.
 - **Read other scripts:** romanized lyrics for Japanese, Chinese, Korean, Cyrillic, Greek, Arabic, and others.
-- **Understand the words:** a translation under each line, made on your device with Google Translate. Off until you turn it on.
+- **Understand the words:** a translation under each line, made on your device with Google Translate. Off until you turn it on, from the top bar or the settings.
 - **Pick your lyrics sources:** Unison, lrc.red, and LRCLIB, in the order you like. If a song gets the wrong lyrics, choose others or shift their timing. You can also bring your own from a file or the clipboard, or time the lines yourself by tapping along and, if you like, share them on LRCLIB.
 - **Keep lyrics in view:** picture-in-picture, or a small card over other apps with its own Quick Settings tile. Four text sizes suit any distance.
 - **Put it on stage:** choose Lyri as your screen saver to see the cover, the clock, and large lyrics while the device charges.
-- **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture in the album's colors. A home screen widget shows one favorite a day.
+- **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture in the album's colors. Or open the recording screen: an upright picture without controls that counts down and plays just those lines for your screen recorder. A home screen widget shows one favorite a day.
 - **Make the library yours:** edit themes, add your own words, and back them up to a file.
 - **Keep your setup:** settings, library, favorite lines, and per-song choices are saved to `Downloads/Lyri/lyri_settings.json` as they change, and can come back after a reinstall. You can choose another location, or import and export by hand.
 - **Enjoy native Material 3:** adaptive layouts for phones and tablets, light/dark/AMOLED themes, and dynamic colors on Android 12+.

@@ -222,7 +222,9 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
     val fullscreen = chrome.fullscreen && onNowPlaying
     val dark = chrome.dark && chrome.backdrop != null && onNowPlaying
     val bar by rememberTouchedLately(fullscreen)
-    HideSystemBars(fullscreen)
+    val covered = chrome.over != null && onNowPlaying
+    HideSystemBars(fullscreen || covered)
+    SideEffect { chrome.barOver = fullscreen && (bar || chrome.holdsBar) }
     if (onNowPlaying) {
         PictureInPictureEffect(pip)
         // Not started and stopped: the system may take ten seconds to stop an activity that was left.
@@ -234,7 +236,7 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
     LightBarIcons(dark)
 
     val navigation = rememberNavigationSuiteScaffoldState()
-    LaunchedEffect(fullscreen) { if (fullscreen) navigation.hide() else navigation.show() }
+    LaunchedEffect(fullscreen || covered) { if (fullscreen || covered) navigation.hide() else navigation.show() }
 
     val releaseDialogs by releases.dialogs.collectAsStateWithLifecycle()
     // One question at a time: what is new waits for the offer to restore a backup.
@@ -286,13 +288,14 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
                         composable<LyriRoute.Settings> { SettingsScreen(releases) }
                     }
                     AnimatedVisibility(
-                        !fullscreen || bar || chrome.holdsBar,
+                        !covered && (!fullscreen || bar || chrome.holdsBar),
                         enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { -it / 4 }, exit = fadeOut(tween(180)) + slideOutVertically(tween(260)) { -it / 4 },
                     ) {
                         LyriTopBar(brand = if (onNowPlaying) chrome.brand else null, actions = if (onNowPlaying) chrome.actions else null)
                     }
                 }
             }
+            if (covered) chrome.over?.invoke()
             if (pip.shown) PipLyrics(pip.session)
         }
     }

@@ -51,12 +51,12 @@ internal fun wordPulse(starts: LongArray, positionMs: Long): Float {
     return max(light(last), light(last - 1)).toFloat()
 }
 
-/** The point at [turn] (0 to 1) of the way around a square with round corners that reaches from -1 to 1. */
-internal fun auraPoint(turn: Float): Offset {
+/** The point at [turn] (0 to 1) of the way around a square with round corners that reaches from -1 to 1; a circle with [round] 1. */
+internal fun auraPoint(turn: Float, round: Float = 0f): Offset {
     val angle = 2 * PI * turn
     val x = cos(angle)
     val y = sin(angle)
-    val reach = (x.pow(8) + y.pow(8)).pow(-0.125)
+    val reach = (x.pow(8) + y.pow(8)).pow(-0.125).let { it + (1 - it) * round }
     return Offset((x * reach).toFloat(), (y * reach).toFloat())
 }
 
@@ -83,10 +83,10 @@ private fun light(color: Color) = Brush.radialGradient(
 
 /**
  * Lights in the colours of the [album] around what this modifies. [timeProvider] is a running clock and [pulse] the light
- * of the word being sung; both are read on every frame. Without [motion] the lights stand still.
+ * of the word being sung; both are read on every frame. Without [motion] the lights stand still. [round] is 1 around a record.
  */
 @Composable
-internal fun Modifier.coverAura(album: AlbumColors, playing: Boolean, motion: Boolean, timeProvider: () -> Long, pulse: () -> Float): Modifier {
+internal fun Modifier.coverAura(album: AlbumColors, playing: Boolean, motion: Boolean, timeProvider: () -> Long, pulse: () -> Float, round: () -> Float = { 0f }): Modifier {
     val clock = remember { AuraClock() }
     val lights = remember(album) { listOf(light(album.primary), light(album.secondary), light(album.tertiary)) }
     val sung by rememberUpdatedState(pulse)
@@ -99,7 +99,7 @@ internal fun Modifier.coverAura(album: AlbumColors, playing: Boolean, motion: Bo
         val side = size.minDimension
         for (index in 0 until LIGHTS) {
             val own = index / LIGHTS.toFloat()
-            val point = auraPoint(own + (clock.flow / ROUND_MS % 1).toFloat())
+            val point = auraPoint(own + (clock.flow / ROUND_MS % 1).toFloat(), round())
             val swell = sin(2 * PI * (2 * own - clock.flow / SWELL_MS)).toFloat()
             val reach = side * (0.24f + 0.035f * swell + 0.05f * word)
             withTransform({

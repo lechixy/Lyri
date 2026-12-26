@@ -100,7 +100,7 @@ internal fun Modifier.dragsSong(reveal: SongReveal, enabled: Boolean, onShown: (
 
 /**
  * The song and its lyrics. Everything that moves is read while placing, so a drag, full screen and the change between list
- * and tunnel all run without composing again. [shown] and [tunnel] go from 0 to 1.
+ * and tunnel all run without composing again. [shown] and [tunnel] go from 0 to 1; [down] is how far the song hangs under its place.
  */
 @Composable
 internal fun SongLayout(
@@ -109,6 +109,7 @@ internal fun SongLayout(
     shown: () -> Float,
     tunnel: () -> Float,
     listWidth: () -> Dp,
+    down: () -> Dp,
     song: @Composable () -> Unit,
     progress: @Composable () -> Unit,
     lyrics: @Composable () -> Unit,
@@ -125,7 +126,7 @@ internal fun SongLayout(
         layout(width, height) {
             stage.place(places.stageLeft.roundToInt(), 0)
             // Over the lyrics: words that fly past must not cover the song.
-            if (share > 0) pane.placeWithLayer(0, 0, zIndex = 1f) { translationX = places.songLeft; fade(share) }
+            if (share > 0) pane.placeWithLayer(0, 0, zIndex = 1f) { translationX = places.songLeft; translationY = down().toPx(); fade(share) }
         }
     } else {
         val room = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
@@ -138,7 +139,7 @@ internal fun SongLayout(
         layout(width, height) {
             stage.place(0, top)
             if (share > 0) {
-                header.placeWithLayer(0, 0, zIndex = 1f) { translationX = -width * (1 - share); fade(share) }
+                header.placeWithLayer(0, 0, zIndex = 1f) { translationX = -width * (1 - share); translationY = down().toPx(); fade(share) }
                 footer?.placeWithLayer(0, height - bottom, zIndex = 1f) { translationX = -width * (1 - share); fade(share) }
             }
         }
@@ -151,11 +152,11 @@ private fun GraphicsLayerScope.fade(share: Float) {
     compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
-/** [insets] and [top] more, shrinking to nothing with [share]. */
+/** The [share] of [insets], and the [topShare] of [top] more. */
 @Stable
-internal class ShrinkingInsets(private val insets: WindowInsets, private val top: Dp, private val share: () -> Float) : WindowInsets {
+internal class ShrinkingInsets(private val insets: WindowInsets, private val top: Dp, private val topShare: () -> Float, private val share: () -> Float) : WindowInsets {
     override fun getLeft(density: Density, layoutDirection: LayoutDirection) = (insets.getLeft(density, layoutDirection) * share()).roundToInt()
-    override fun getTop(density: Density) = ((insets.getTop(density) + with(density) { top.toPx() }) * share()).roundToInt()
+    override fun getTop(density: Density) = (insets.getTop(density) * share() + with(density) { top.toPx() } * topShare()).roundToInt()
     override fun getRight(density: Density, layoutDirection: LayoutDirection) = (insets.getRight(density, layoutDirection) * share()).roundToInt()
     override fun getBottom(density: Density) = (insets.getBottom(density) * share()).roundToInt()
 }

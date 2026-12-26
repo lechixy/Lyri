@@ -10,15 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -56,6 +55,7 @@ class BarBubblesTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val emphasis = LyricEmphasis(ThemeCatalog.parseOrNull(context.assets.open("lyric-themes.json").bufferedReader().readText())!!)
     private var settings by mutableStateOf(LyriSettings(tunnel = false))
+    private var timed = true
     private val chrome = LyriChrome()
 
     private fun show(widthDp: Int, heightDp: Int) {
@@ -63,14 +63,13 @@ class BarBubblesTest {
         val art = Bitmap.createBitmap(400, 400, Bitmap.Config.ARGB_8888).apply { Canvas(this).drawColor(0xFF1A6A8F.toInt()) }
         val state = NowPlayingUiState.Playing(
             NowPlaying(PlaybackOrigin.MediaSession("com.spotify.music"), "Mavi", "Başka Biri", "Album", 192_000, 3_200, SystemClock.elapsedRealtime(), 1f, null, art),
-            LyricsUiState.Timed(rows, tunnel = emphasis.tunnelUnits(rows.map { it.line })),
+            if (!timed) LyricsUiState.Plain(rows.joinToString("\n") { it.line.text }) else LyricsUiState.Timed(rows, tunnel = emphasis.tunnelUnits(rows.map { it.line })),
         )
-        val actions = LyricsActions(onBackdrop = { settings = settings.copy(tunnelBackdrop = it) }, onEdgeLight = { settings = settings.copy(edgeLight = it.style, edgeLightColor = it.color, edgeLightStrength = it.strength, edgeLightSize = it.size) })
+        val actions = LyricsActions(onSongInfo = { settings = settings.copy(songInfo = it) }, onCoverStyle = { settings = settings.copy(coverStyle = it) }, onTranslate = { settings = settings.copy(translate = it) }, onBackdrop = { settings = settings.copy(tunnelBackdrop = it) }, onEdgeLight = { settings = settings.copy(edgeLight = it.style, edgeLightColor = it.color, edgeLightStrength = it.strength, edgeLightSize = it.size) })
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            val metrics = context.resources.displayMetrics
-            val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
-            CompositionLocalProvider(LocalDensity provides Density(density, 1f), LocalLyriChrome provides chrome) {
+            // The device's own density: a bubble has a window of its own, which takes no other.
+            CompositionLocalProvider(LocalLyriChrome provides chrome) {
                 LyriTheme(darkTheme = true) {
                     Box(Modifier.requiredSize(widthDp.dp, heightDp.dp)) {
                         chrome.backdrop?.invoke()
@@ -82,6 +81,10 @@ class BarBubblesTest {
         }
     }
 
+    private val wide = context.resources.displayMetrics.run { widthPixels / density }.toInt()
+    private val high = context.resources.displayMetrics.run { heightPixels / density }.toInt()
+    private fun showWhole() = show(wide, high)
+
     private fun run(ms: Int) = repeat(ms / 16) {
         compose.mainClock.advanceTimeByFrame()
         Thread.sleep(8)
@@ -90,6 +93,83 @@ class BarBubblesTest {
     private fun text(id: Int) = context.getString(id)
     private fun slide(id: Int, percent: Float) = compose.onNodeWithContentDescription(text(id)).performSemanticsAction(SemanticsActions.SetProgress) { it(percent) }
 
+    /** The bubble is where it was placed, so its tail, which is drawn for that place, is at the middle of the button. */
+    private fun assertPointsAt(button: String) {
+        val metrics = context.resources.displayMetrics
+        val density = metrics.density
+        val anchor = compose.onNodeWithContentDescription(button).fetchSemanticsNode()
+        val middle = anchor.positionOnScreen.x + anchor.size.width / 2f
+        val left = compose.onNodeWithTag("bubble").fetchSemanticsNode().positionOnScreen.x
+        val expected = minOf(middle - 42 * density, metrics.widthPixels - (268 + 8) * density)
+        assertEquals("Bubble's left edge for $button", expected, left, 2f)
+    }
+
+    /** Lyrics with one view have only this button at the end of the bar, close to the edge of the screen. */
+    @Test fun theLastButtonHasItsTailToo() {
+        settings = LyriSettings(tunnel = false)
+        timed = false
+        showWhole()
+        run(2_000)
+        compose.onNodeWithContentDescription(text(R.string.settings_edge_light)).performClick()
+        run(900)
+        assertPointsAt(text(R.string.settings_edge_light))
+        shoot("bubble-last")
+    }
+
+    /** The point that stays where it is while the bubble grows is the tip of its tail, under the middle of the button. */
+    @Test fun itGrowsOutOfItsButton() {
+        showWhole()
+        run(2_000)
+        for (button in listOf(R.string.settings_edge_light, R.string.settings_translate)) {
+            compose.onNodeWithContentDescription(text(button)).performClick()
+            fun edges() = compose.onNodeWithTag("bubble").fetchSemanticsNode().run { positionOnScreen.x to positionOnScreen.x + boundsInWindow.width }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeByFrame()
+            val (left, right) = edges()
+            run(1_200)
+            val (whole, end) = edges()
+            assertTrue("Still small: ${right - left} of ${end - whole}", right - left < (end - whole) * 0.95f)
+            val still = (left * (end - whole) - whole * (right - left)) / ((end - whole) - (right - left))
+            val anchor = compose.onNodeWithContentDescription(text(button)).fetchSemanticsNode()
+            assertEquals(anchor.positionOnScreen.x + anchor.size.width / 2f, still, 6f)
+            androidx.test.espresso.Espresso.pressBack()
+            run(600)
+        }
+    }
+
+    @Test fun lyricsAreTranslatedFromTheBar() {
+        showWhole()
+        run(2_000)
+        compose.onNodeWithContentDescription(text(R.string.settings_translate)).performClick()
+        run(900)
+        shoot("bubble-translate")
+        compose.onNodeWithText(text(R.string.option_on)).performClick()
+        run(300)
+        assertTrue(settings.translate)
+        compose.onNodeWithText(text(R.string.translate_in_list)).assertDoesNotExist()
+        settings = settings.copy(tunnel = true)
+        run(900)
+        compose.onNodeWithText(text(R.string.translate_in_list)).assertExists()
+        shoot("bubble-translate-tunnel")
+    }
+
+    @Test fun theSongAndItsCoverAreChosenInOneBubble() {
+        showWhole()
+        run(2_000)
+        compose.onNodeWithContentDescription(text(R.string.song_info)).performClick()
+        run(900)
+        compose.onNodeWithText(text(R.string.cover_style_vinyl)).performClick()
+        run(1_500)
+        shoot("bubble-song")
+        assertEquals(com.lechixy.lyri.data.settings.CoverStyle.Vinyl, settings.coverStyle)
+        compose.onNodeWithText(text(R.string.option_off)).performClick()
+        run(300)
+        assertEquals(false, settings.songInfo)
+        // Nothing is said about full screen outside of it.
+        compose.onNodeWithText(text(R.string.fullscreen_info_note)).assertDoesNotExist()
+    }
+
     private fun walk(name: String, widthDp: Int, heightDp: Int) {
         show(widthDp, heightDp)
         run(2_000)
@@ -97,6 +177,7 @@ class BarBubblesTest {
         compose.onNodeWithContentDescription(text(R.string.settings_edge_light)).performClick()
         run(900)
         assertTrue(chrome.holdsBar)
+        assertPointsAt(text(R.string.settings_edge_light))
         shoot("bubble-$name-open")
         compose.onNodeWithText(text(R.string.edge_light_wave)).performClick()
         run(200)
@@ -114,17 +195,18 @@ class BarBubblesTest {
         assertEquals(EdgeLight.Off, settings.edgeLight)
     }
 
-    @Test fun onATablet() = walk("tablet", 1_280, 800)
+    @Test fun onATablet() = walk("tablet", wide, high)
     @Test fun onAPhone() = walk("phone", 400, 860)
 
     /** The tunnel's background has a bubble of its own, which stays open to try them all. */
     @Test fun theBackdropIsChosenInABubbleToo() {
         settings = LyriSettings(tunnel = true)
-        show(1_280, 800)
+        showWhole()
         run(2_000)
         compose.onNodeWithContentDescription(context.getString(R.string.tunnel_backdrop, text(R.string.tunnel_backdrop_album))).performClick()
         run(900)
         assertTrue(chrome.holdsBar)
+        assertPointsAt(context.getString(R.string.tunnel_backdrop, text(R.string.tunnel_backdrop_album)))
         for (backdrop in listOf(TunnelBackdrop.Tint, TunnelBackdrop.Amoled, TunnelBackdrop.Album)) {
             compose.onNodeWithText(text(backdrop.label)).performClick()
             run(700)
@@ -134,7 +216,7 @@ class BarBubblesTest {
     }
 
     @Test fun theLeastAndTheMost() {
-        show(1_280, 800)
+        showWhole()
         for (percent in listOf(10, 100)) for (style in EdgeLight.entries - EdgeLight.Off) {
             settings = LyriSettings(tunnel = false, edgeLight = style, edgeLightStrength = percent, edgeLightSize = percent)
             run(1_000)

@@ -77,8 +77,8 @@ fun LyriTopBar(modifier: Modifier = Modifier, brand: AlbumColors? = null, action
         modifier.fillMaxWidth().statusBarsPadding().height(TopBarHeight).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ColoredAppText(Modifier.padding(start = 8.dp), colors = brand)
-        Spacer(Modifier.weight(1f))
+        // The buttons take what they need; on a narrow screen the name is what gives way.
+        ColoredAppText(Modifier.padding(start = 8.dp).weight(1f), colors = brand)
         AnimatedVisibility(actions != null, enter = fadeIn(tween(220)), exit = fadeOut(tween(160))) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 (actions ?: last)?.invoke(this)

@@ -100,6 +100,8 @@ import com.lechixy.lyri.screens.nowplaying.sung.SungFrame
 import com.lechixy.lyri.screens.nowplaying.sung.SungModel
 import com.lechixy.lyri.screens.nowplaying.sung.SungText
 import com.lechixy.lyri.screens.nowplaying.sung.SungType
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -407,7 +409,7 @@ fun LyricsList(
                     is LyricRow.Line -> LyricLineRow(
                         row, index, isActive, rows.getOrNull(index + 1)?.startMs, scene, replaying, preview != null, rowModifier,
                     ) { layer, effect -> preview = Preview(index, layer, effect, SystemClock.uptimeMillis()) }
-                    is LyricRow.Gap -> GapDots(row, isActive, positionProvider, accent, motionAllowed, rowModifier)
+                    is LyricRow.Gap -> GapDots(row, isActive, positionProvider, accent, motionAllowed, rowModifier, with(LocalDensity.current) { (scene.type.sizePx * 0.33f).toDp() })
                 }
             }
             if (footer != null) item(key = "footer") { footer() }
@@ -583,9 +585,12 @@ private val DotsOut = CubicBezierEasing(0.45f, 0f, 0.7f, 0.45f)
 private val DotIn = CubicBezierEasing(0.19f, 1.35f, 0.28f, 1f)
 private const val DOT_STAGGER_MS = 65L
 
-/** Three dots that light up one after another through an instrumental gap, hidden between gaps. */
+/**
+ * Three dots that light up one after another through an instrumental gap, hidden between gaps. They breathe while they
+ * wait and drop into the next line as it starts; see [gapPose]. [size] is that of one dot.
+ */
 @Composable
-internal fun GapDots(row: LyricRow.Gap, isActive: Boolean, positionProvider: () -> Long, accent: Color, motion: Boolean, modifier: Modifier) {
+internal fun GapDots(row: LyricRow.Gap, isActive: Boolean, positionProvider: () -> Long, accent: Color, motion: Boolean, modifier: Modifier, size: Dp = 9.1.dp) {
     val shown = remember { Animatable(0f) }
     val place = remember { Animatable(0f) }
     val dots = remember { List(3) { Animatable(0f) } }
@@ -607,9 +612,11 @@ internal fun GapDots(row: LyricRow.Gap, isActive: Boolean, positionProvider: () 
             }
         }
     }
+    // Where the song was while this gap was current: the dots leave from how they stood.
+    val at = remember(row) { longArrayOf(row.startMs) }
     val color = LocalContentColor.current
     Canvas(
-        modifier.height(29.6.dp).graphicsLayer {
+        modifier.height(size * 3.25f).graphicsLayer {
             alpha = shown.value
             compositingStrategy = CompositingStrategy.ModulateAlpha
             val scale = 0.64f + 0.36f * place.value
@@ -620,14 +627,25 @@ internal fun GapDots(row: LyricRow.Gap, isActive: Boolean, positionProvider: () 
         },
     ) {
         if (shown.value <= 0f) return@Canvas
-        val progress = if (isActive) ((positionProvider() - row.startMs).toFloat() / (row.endMs - row.startMs).coerceAtLeast(1)).coerceIn(0f, 1f) else 1f
-        val size = 9.1.dp.toPx()
+        if (isActive) at[0] = positionProvider()
+        val elapsed = (at[0] - row.startMs).coerceAtLeast(0)
+        val duration = (row.endMs - row.startMs).coerceAtLeast(1)
+        val progress = (elapsed.toFloat() / duration).coerceIn(0f, 1f)
+        val pose = if (motion) gapPose(elapsed, duration) else GapPose(1f, 0f, 1f)
+        if (pose.alpha <= 0f) return@Canvas
+        val dotSize = size.toPx()
+        val pitch = dotSize * 1.97f
         dots.forEachIndexed { step, dot ->
             val light = dotLight(progress, step)
             val pop = dot.value
-            val radius = size / 2 * (if (motion) 0.92f + 0.18f * light else 1f) * (0.36f + 0.64f * pop)
-            val centre = Offset(size / 2 + step * (size + 8.8.dp.toPx()), center.y + 4.8.dp.toPx() * (1 - pop))
-            val fade = pop.coerceIn(0f, 1f)
+            val radius = dotSize / 2 * (if (motion) 0.92f + 0.18f * light else 1f) * (0.36f + 0.64f * pop) * pose.scale
+            // A lit dot rides a small wave, the one after it a little later.
+            val wave = if (motion) sin((elapsed / 1_500f - step * 0.16f) * 2 * PI.toFloat()) * 0.13f * light * (1 - pose.gather) else 0f
+            val centre = Offset(
+                dotSize / 2 + pitch + (step - 1) * pitch * pose.scale * (1 - pose.gather),
+                center.y + 4.8.dp.toPx() * (1 - pop) + dotSize * (wave + 1.7f * pose.gather * pose.gather),
+            )
+            val fade = pop.coerceIn(0f, 1f) * pose.alpha
             // Two soft glows in the album's colour, drawn as the falloff of a blurred disc.
             for (blur in listOf(6.4.dp.toPx(), 15.2.dp.toPx())) {
                 val reach = radius + shadowRadius(blur * light)

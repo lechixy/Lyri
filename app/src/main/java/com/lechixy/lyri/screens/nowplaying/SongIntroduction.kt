@@ -42,8 +42,8 @@ private const val INTRO_MS = 4_500L
  * How the next song shows itself for a moment, or [SongIntro.Off]. With [details] in sight it does not have to. Left to
  * itself, a small card comes from the top: the details would push the lyrics away.
  */
-internal fun songIntro(choice: SongIntro, details: Boolean, fullscreen: Boolean): SongIntro = when {
-    details && !fullscreen -> SongIntro.Off
+internal fun songIntro(choice: SongIntro, details: Boolean): SongIntro = when {
+    details -> SongIntro.Off
     choice == SongIntro.Automatic -> SongIntro.Card
     else -> choice
 }

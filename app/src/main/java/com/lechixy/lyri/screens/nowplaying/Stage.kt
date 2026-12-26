@@ -109,14 +109,15 @@ private fun StageSong(state: NowPlayingUiState.Playing, settings: LyriSettings) 
     ) {
         val width = maxWidth
         val height = maxHeight
-        val aura = Modifier.coverAura(album, !paused, motion, frameTime, pulse)
+        val look = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+        val aura = Modifier.coverAura(album, !paused, motion, frameTime, pulse, look::round)
         if (width > height) {
             val coverSize = minOf(width * 0.26f, height * 0.44f)
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.width(maxOf(coverSize, 180.dp))) {
                     StageClock((height * 0.13f).coerceIn(30.dp, 88.dp))
                     Spacer(Modifier.height(height * 0.05f))
-                    Artwork(cover?.image, 18.dp, Modifier.size(coverSize).then(aura))
+                    Cover(cover?.image, 18.dp, look, Modifier.size(coverSize).then(aura))
                     Spacer(Modifier.height(height * 0.04f))
                     TrackInfo(nowPlaying, 24.sp, 2, Modifier.fillMaxWidth())
                 }
@@ -127,7 +128,7 @@ private fun StageSong(state: NowPlayingUiState.Playing, settings: LyriSettings) 
             StageClock((height * 0.08f).coerceIn(40.dp, 88.dp))
             Spacer(Modifier.height(height * 0.04f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Artwork(cover?.image, 16.dp, Modifier.size(width * 0.32f).then(aura))
+                Cover(cover?.image, 16.dp, look, Modifier.size(width * 0.32f).then(aura))
                 Spacer(Modifier.width(24.dp))
                 TrackInfo(nowPlaying, 24.sp, 2, Modifier.weight(1f))
             }

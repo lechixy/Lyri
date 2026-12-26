@@ -12,6 +12,7 @@ import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.playback.MediaSessionSource
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackSourceState
+import com.lechixy.lyri.data.settings.CoverStyle
 import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.SettingsRepository
@@ -112,6 +113,10 @@ class SettingsViewModel @Inject constructor(
     fun setEdgeLight(look: EdgeLightLook) = update {
         it.copy(edgeLight = look.style, edgeLightColor = look.color, edgeLightStrength = look.strength, edgeLightSize = look.size)
     }
+    fun setTranslate(enabled: Boolean) = update { it.copy(translate = enabled) }
+    fun setFullscreenInfo(shown: Boolean) = update { it.copy(fullscreenInfo = shown) }
+    fun setCoverStyle(style: CoverStyle) = update { it.copy(coverStyle = style) }
+    fun setTimeLeft(shown: Boolean) = update { it.copy(timeLeft = shown) }
     fun setSongInfo(shown: Boolean) = update { it.copy(songInfo = shown) }
 
     /** Whether the tour was opened again from the settings. */

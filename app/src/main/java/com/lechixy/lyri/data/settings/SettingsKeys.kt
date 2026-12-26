@@ -51,6 +51,16 @@ object SettingsKeys {
     val WORD_HAPTICS = SettingKey(booleanPreferencesKey("word_haptics"), false)
     val SONG_INFO = SettingKey(booleanPreferencesKey("song_info"), true)
 
+    /** Whether the song's details show in full screen as well. */
+    val FULLSCREEN_INFO = SettingKey(booleanPreferencesKey("fullscreen_info"), false)
+
+    /** The name of a [CoverStyle]. */
+    val COVER_STYLE = SettingKey(stringPreferencesKey("cover_style"), CoverStyle.Cover.name, validator = nameOf<CoverStyle>())
+
+    /** Whether the song's time left shows in place of its length, and whether the digits of its times roll as they change. */
+    val TIME_LEFT = SettingKey(booleanPreferencesKey("time_left"), false)
+    val ROLLING_DIGITS = SettingKey(booleanPreferencesKey("rolling_digits"), true)
+
     /** The name of a [SongIntro]. */
     val SONG_INTRO = SettingKey(stringPreferencesKey("song_intro"), SongIntro.Automatic.name, validator = nameOf<SongIntro>())
 
@@ -105,7 +115,7 @@ object SettingsKeys {
             IS_FIRST_RUN, LAST_USED_VERSION, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TRANSLATE, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP,
-            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE,
         )
     }
 }

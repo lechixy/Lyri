@@ -2,9 +2,9 @@ package com.lechixy.lyri.screens.nowplaying
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -139,7 +140,9 @@ private class BubbleShape(private val tail: Float, private val above: Boolean) :
         val top = if (above) 0f else high
         val bottom = if (above) size.height - high else size.height
         val card = Path().apply { addRoundRect(RoundRect(0f, top, size.width, bottom, CornerRadius(corner))) }
-        val x = tail.coerceIn(corner + half, size.width - corner - half)
+        // Beside the very last button the tail reaches into the round corner, so it goes on a little under the card's edge.
+        val x = tail.coerceIn(corner / 2 + half, size.width - corner / 2 - half)
+        val under = if (above) -4.dp.toPx() else 4.dp.toPx()
         val base = if (above) bottom - 1 else top + 1
         val tip = if (above) size.height else 0f
         val point = Path().apply {
@@ -147,6 +150,8 @@ private class BubbleShape(private val tail: Float, private val above: Boolean) :
             quadraticTo(x - half * 0.35f, base, x - half * 0.14f, tip + (base - tip) * 0.16f)
             quadraticTo(x, tip, x + half * 0.14f, tip + (base - tip) * 0.16f)
             quadraticTo(x + half * 0.35f, base, x + half, base)
+            lineTo(x + half, base + under)
+            lineTo(x - half, base + under)
             close()
         }
         Outline.Generic(Path.combine(PathOperation.Union, card, point))
@@ -169,19 +174,23 @@ internal fun ControlBubble(open: Boolean, accent: Color, motion: Boolean, onClos
     if (!visible.currentState && !visible.targetState && visible.isIdle) return
     val density = LocalDensity.current
     val position = remember(density) { BubblePosition(density) }
-    Popup(position, onClose, PopupProperties(focusable = true)) {
-        val origin = with(density) { TransformOrigin(((position.tail + BubbleRoom.toPx()) / (BubbleWidth + BubbleRoom * 2).toPx()).coerceIn(0f, 1f), if (position.above) 0.9f else 0.1f) }
-        AnimatedVisibility(
-            visible,
-            enter = fadeIn(tween(140)) + if (motion) scaleIn(spring(0.68f, 460f), 0.3f, origin) else EnterTransition.None,
-            exit = fadeOut(tween(170)) + if (motion) scaleOut(tween(200, easing = FastOutSlowInEasing), 0.5f, origin) else ExitTransition.None,
-            label = "bubble",
-        ) {
+    // The room for the shadow may reach out of the screen. Clipped, the system would push the bubble back, and its tail off the button.
+    Popup(position, onClose, PopupProperties(focusable = true, clippingEnabled = false)) {
+        AnimatedVisibility(visible, enter = fadeIn(tween(140)), exit = fadeOut(tween(170)), label = "bubble") {
+            val grown = transition.animateFloat({ if (targetState == EnterExitState.Visible) spring(0.68f, 460f) else tween(200, easing = FastOutSlowInEasing) }, label = "size") {
+                if (!motion || it == EnterExitState.Visible) 1f else if (it == EnterExitState.PreEnter) 0.3f else 0.5f
+            }
             val dark = LocalContentColor.current.luminance() > 0.5f
             val card = if (dark) mixOklab(Night, accent, 0.2f) else MaterialTheme.colorScheme.surfaceContainerHigh
             val shape = remember(position.tail, position.above) { BubbleShape(position.tail, position.above) }
             Box(
-                Modifier.padding(BubbleRoom).width(BubbleWidth).shadow(8.dp, shape).background(card, shape).border(1.dp, accent.copy(alpha = 0.26f), shape)
+                Modifier.graphicsLayer {
+                    // Out of the tip of the tail. Its place is known only once the bubble is laid out, so it is read as this is drawn.
+                    val room = BubbleRoom.toPx()
+                    transformOrigin = TransformOrigin((position.tail + room) / size.width, (if (position.above) size.height - room else room) / size.height)
+                    scaleX = grown.value
+                    scaleY = grown.value
+                }.padding(BubbleRoom).testTag("bubble").width(BubbleWidth).shadow(8.dp, shape).background(card, shape).border(1.dp, accent.copy(alpha = 0.26f), shape)
                     .padding(top = if (position.above) 0.dp else TailHeight, bottom = if (position.above) TailHeight else 0.dp),
             ) { content() }
         }
