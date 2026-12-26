@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalButton
@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -29,13 +30,25 @@ import com.lechixy.lyri.components.settings.SettingCard
 import com.lechixy.lyri.data.releases.GitHubRelease
 import com.lechixy.lyri.data.releases.ReleaseConfig
 
+/** Who helped with the app, and with what. */
+private val Thanks = listOf("Elif B." to R.string.settings_thanks_elif)
+
+internal fun LazyListScope.thanks() {
+    item("thanks-header") { AboutHeading(R.string.settings_thanks, R.drawable.ic_heart_filled) }
+    items(Thanks, key = { (name) -> "thanks:$name" }) { (name, reason) -> SettingCard(title = name, description = stringResource(reason)) }
+}
+
+@Composable
+private fun AboutHeading(title: Int, icon: Int) = Row(
+    Modifier.heightIn(min = 48.dp).padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Icon(painterResource(icon), null, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+    Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+}
+
 internal fun LazyListScope.releaseNotes(state: ReleaseHistoryState, onRetry: () -> Unit, onSelect: (GitHubRelease) -> Unit) {
     item("releases-header") {
-        Text(
-            stringResource(R.string.settings_changelog),
-            Modifier.heightIn(min = 48.dp).semantics { heading() }.padding(horizontal = 8.dp, vertical = 8.dp).wrapContentHeight(),
-            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-        )
+        AboutHeading(R.string.settings_changelog, R.drawable.ic_history)
     }
     if (state.loading) item("releases-loading") { AppLoadingIndicator(Modifier.padding(16.dp)) }
     if (state.failed) item("releases-error") {

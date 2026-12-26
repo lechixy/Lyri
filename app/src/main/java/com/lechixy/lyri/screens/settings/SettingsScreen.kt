@@ -143,6 +143,7 @@ internal fun SettingsAboutPage(
     var selected by remember { mutableStateOf<GitHubRelease?>(null) }
     val aboutContent: LazyListScope.() -> Unit = {
         item("about-summary") { AboutSummary(state.latestPublicationTime) }
+        thanks()
         releaseNotes(state, onRetry) { selected = it }
     }
     if (overviewContent == null) {
@@ -161,9 +162,6 @@ internal fun SettingsAboutPage(
     }
     selected?.let { ReleaseDialog(ReleaseDialogRequest(ReleaseDialogMode.WhatsNew, it), { selected = null }) }
 }
-
-/** Who helped with the app, and with what. */
-private val Thanks = listOf("Elif B." to R.string.settings_thanks_elif)
 
 @Composable
 private fun AboutSummary(latestPublicationTime: Instant?) {
@@ -236,25 +234,6 @@ private fun AboutSummary(latestPublicationTime: Instant?) {
                 text = stringResource(R.string.settings_for_you),
                 color = MaterialTheme.colorScheme.primary,
             )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    MaterialTheme.colorScheme.secondaryContainer,
-                    RoundedCornerShape(20.dp)
-                )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            val quiet = MaterialTheme.colorScheme.secondary
-            Text(stringResource(R.string.settings_thanks), color = quiet, style = MaterialTheme.typography.labelSmall)
-            for ((name, reason) in Thanks) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(name, style = MaterialTheme.typography.labelLarge)
-                Text(stringResource(reason), color = quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
-            }
         }
     }
 }
