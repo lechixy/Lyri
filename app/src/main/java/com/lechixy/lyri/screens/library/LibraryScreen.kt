@@ -238,7 +238,7 @@ private fun ThemeRow(theme: LibraryTheme, selected: Boolean, onClick: () -> Unit
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(theme.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val state = when {
-                    !theme.enabled -> stringResource(R.string.state_off)
+                    !theme.enabled -> stringResource(R.string.option_off)
                     theme.changed -> stringResource(R.string.library_is_changed)
                     else -> null
                 }

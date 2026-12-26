@@ -94,7 +94,11 @@ class LibraryRepository(private val dao: LibraryDao, private val json: Json) {
     suspend fun import(text: String) {
         val version = json.decodeFromString<BackupVersion>(text).version
         if (version > BACKUP_VERSION) throw NewerBackupException()
-        val library = json.decodeFromString<LibraryBackup>(text).library
+        restore(json.decodeFromString<LibraryBackup>(text).library)
+    }
+
+    /** Adds the usable parts of [library]; it wins over what is here. */
+    suspend fun restore(library: Customization) {
         dao.put(
             library.themes.filter { it.id.startsWith(USER_THEME_PREFIX) && it.name.isNotBlank() && it.style.isUsable() }.map(::entry) +
                 library.changes.filterValues { it.style?.isUsable() != false }.map { entry(it.key, it.value) } +

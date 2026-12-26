@@ -33,6 +33,18 @@ private val commaJoin = Regex("^[\\p{Zs}\\t,،，]+$")
 private val graveAdjectiveNoun = Regex("^(?:(?:concern|consequence|danger|doubt|error|illness|injustice|matter|mistake|problem|risk|sin|situation|threat|violation|warning)s?|injur(?:y|ies)|responsibilit(?:y|ies)|news)$")
 private val repeatedLetters = Regex("(\\p{L})\\1+")
 private val runs = Regex("(.)\\1*")
+
+/** Doubles that English does not spell, so two letters are enough to hear them as sung: “yaandım”, “aşkımm”. */
+private val sungVowels = setOf("aa", "ıı", "ii", "öö", "uu", "üü")
+private val sungEndings = setOf("çç", "hh", "kk", "mm", "şş", "vv", "yy")
+
+/**
+ * Whether a letter written more than once is held by the singer. [next] is the letter after it, null at the word's end.
+ * “-aat” is how words like “kanaat” are spelled.
+ */
+private fun isHeld(run: String, next: Char?, atLineEnd: Boolean): Boolean =
+    run.length > 2 || (run.length == 2 && ((atLineEnd && vowel.containsMatchIn(run.substring(0, 1))) ||
+        (run in sungVowels && !(run == "aa" && next == 't')) || (next == null && run in sungEndings)))
 private val questionMark = Regex("^[\\t ]*[?？]")
 private val herNext = Regex("^(gece(?:leri|nin)?|gun(?:u|ler)?|an|sey|kez|yer|saat|zaman|defa|sabah|aksam)$")
 private val highNext = Regex("^(schools?|streets?|courts?|chairs?|heels?|scores?)$")
@@ -120,7 +132,7 @@ private class Run(val value: String, val index: Int)
 
 private fun sungSpellings(word: String, atLineEnd: Boolean): List<String> {
     val stretched = repeatedLetters.findAll(word).map { Run(it.value, it.range.first) }
-        .filter { it.value.length > 2 || (atLineEnd && vowel.containsMatchIn(it.value.substring(0, 1))) }.toList()
+        .filter { isHeld(it.value, word.getOrNull(it.index + it.value.length), atLineEnd) }.toList()
     if (stretched.isEmpty()) return emptyList()
     // Keep a possible lexical double, as in “saaatler” → “saatler”.
     fun shorten(doubled: Run? = null): String {
@@ -141,7 +153,7 @@ private fun canStretch(spelling: String, canonical: String, atLineEnd: Boolean):
     return sungRuns.size == letters.size && sungRuns.indices.all { index ->
         val run = sungRuns[index]
         val expected = letters[index]
-        run == expected || (run.startsWith(expected) && (run.length > 2 || (atLineEnd && vowel.containsMatchIn(run.substring(0, 1)))))
+        run == expected || (run.startsWith(expected) && isHeld(run, sungRuns.getOrNull(index + 1)?.first(), atLineEnd))
     }
 }
 

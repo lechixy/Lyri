@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.LruCache
+import androidx.core.graphics.createBitmap
 import com.lechixy.lyri.screens.nowplaying.motion.blurRadius
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -38,7 +39,7 @@ internal class LetterGlows {
         val above = margin - metrics.ascent
         val width = ceil((run.width + 2 * margin) * SCALE).toInt().coerceAtLeast(1)
         val height = ceil((above + metrics.descent + margin) * SCALE).toInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8)
+        val bitmap = createBitmap(width, height, Bitmap.Config.ALPHA_8)
         paint.set(layout.paint)
         paint.shader = null
         paint.color = OPAQUE

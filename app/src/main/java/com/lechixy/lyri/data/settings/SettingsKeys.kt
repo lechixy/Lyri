@@ -6,20 +6,41 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.lechixy.lyri.util.LanguageUtils
 
 /** A stored setting that a component in `components/settings` can show and change by itself, as in Kicker. */
-data class SettingKey<T>(val key: Preferences.Key<T>, val defaultValue: T, val defaultProvider: (() -> T)? = null)
+data class SettingKey<T>(
+    val key: Preferences.Key<T>,
+    val defaultValue: T,
+    val defaultProvider: (() -> T)? = null,
+    /** Whether a settings backup keeps it; not for what only this install knows. */
+    val isExportable: Boolean = true,
+    /** Whether the device decides until the user does, so that a backup leaves it out while nothing is stored. */
+    val adaptive: Boolean = false,
+    /** Refuses values that make no sense, which a changed backup file may have. */
+    val validator: ((T) -> Boolean)? = null,
+)
 
 /** The value while nothing is stored, which may depend on the device. */
 internal val <T> SettingKey<T>.resolvedDefault: T get() = defaultProvider?.invoke() ?: defaultValue
 
+private inline fun <reified E : Enum<E>> nameOf(): (String) -> Boolean = { name -> enumValues<E>().any { it.name == name } }
+
+/** A new key belongs in [ALL_KEYS] as well, or backups miss it. */
 object SettingsKeys {
-    val IS_FIRST_RUN = SettingKey(booleanPreferencesKey("is_first_run"), true)
-    val LAST_USED_VERSION = SettingKey(stringPreferencesKey("last_used_version"), "")
-    val ONBOARDING_DONE = SettingKey(booleanPreferencesKey("onboarding_done"), false)
+    val IS_FIRST_RUN = SettingKey(booleanPreferencesKey("is_first_run"), true, isExportable = false)
+    val LAST_USED_VERSION = SettingKey(stringPreferencesKey("last_used_version"), "", isExportable = false)
+    val ONBOARDING_DONE = SettingKey(booleanPreferencesKey("onboarding_done"), false, isExportable = false)
+
+    /** A copy of the language that the system keeps for the app, so that a backup has it; see [com.lechixy.lyri.util.LanguageUtils]. */
+    val APP_LANGUAGE = SettingKey(stringPreferencesKey("app_language"), LanguageUtils.SYSTEM)
+
+    /** The packages of the music apps to follow; empty means every one. */
+    val ALLOWED_PACKAGES = SettingKey(stringSetPreferencesKey("allowed_packages"), emptySet())
 
     /** The name of a [ThemeMode]. */
-    val THEME_MODE = SettingKey(stringPreferencesKey("theme_mode"), ThemeMode.System.name)
+    val THEME_MODE = SettingKey(stringPreferencesKey("theme_mode"), ThemeMode.System.name, validator = nameOf<ThemeMode>())
     val DYNAMIC_COLOR = SettingKey(booleanPreferencesKey("dynamic_color"), true)
 
     val PARTICLES = SettingKey(booleanPreferencesKey("lyric_particles"), true)
@@ -27,7 +48,14 @@ object SettingsKeys {
     val SONG_INFO = SettingKey(booleanPreferencesKey("song_info"), true)
 
     /** The name of a [SongIntro]. */
-    val SONG_INTRO = SettingKey(stringPreferencesKey("song_intro"), SongIntro.Automatic.name)
+    val SONG_INTRO = SettingKey(stringPreferencesKey("song_intro"), SongIntro.Automatic.name, validator = nameOf<SongIntro>())
+
+    /** The names of an [EdgeLight] and an [EdgeLightColor]. */
+    val EDGE_LIGHT = SettingKey(stringPreferencesKey("edge_light"), EdgeLight.Blurred.name, validator = nameOf<EdgeLight>())
+    val EDGE_LIGHT_COLOR = SettingKey(stringPreferencesKey("edge_light_color"), EdgeLightColor.Album.name, validator = nameOf<EdgeLightColor>())
+
+    /** The name of a [LyricTextSize]. */
+    val TEXT_SIZE = SettingKey(stringPreferencesKey("lyric_text_size"), LyricTextSize.Normal.name, validator = nameOf<LyricTextSize>())
 
     /** The names of the lyrics providers in the user's order, and of those not to ask; see [com.lechixy.lyri.data.lyrics.LyricsPreferences]. */
     val LYRICS_ORDER = SettingKey(stringPreferencesKey("lyrics_order"), "")
@@ -39,8 +67,8 @@ object SettingsKeys {
     val ROMANIZE_SCRIPTS = SettingKey(stringPreferencesKey("lyrics_romanize_scripts"), "Japanese,Chinese,Korean")
 
     /** Until the user chooses, the device decides; a screen that shows it passes that as the default. */
-    val TUNNEL = SettingKey(booleanPreferencesKey("lyric_tunnel"), false)
-    val TUNNEL_SLOW = SettingKey(booleanPreferencesKey("lyric_tunnel_slow"), false)
+    val TUNNEL = SettingKey(booleanPreferencesKey("lyric_tunnel"), false, adaptive = true)
+    val TUNNEL_SLOW = SettingKey(booleanPreferencesKey("lyric_tunnel_slow"), false, isExportable = false)
 
     /** Whether leaving the app while a song plays keeps its lyrics in a small window. */
     val PIP = SettingKey(booleanPreferencesKey("pip"), true)
@@ -48,18 +76,27 @@ object SettingsKeys {
     /** Whether the lyrics float over other apps; it also takes the system's permission. */
     val OVERLAY = SettingKey(booleanPreferencesKey("overlay"), false)
     /** The name of an [OverlaySize]. */
-    val OVERLAY_SIZE = SettingKey(stringPreferencesKey("overlay_size"), OverlaySize.Medium.name)
+    val OVERLAY_SIZE = SettingKey(stringPreferencesKey("overlay_size"), OverlaySize.Medium.name, validator = nameOf<OverlaySize>())
     /** How solid the card behind the words is, in percent. */
-    val OVERLAY_OPACITY = SettingKey(intPreferencesKey("overlay_opacity"), 70)
+    val OVERLAY_OPACITY = SettingKey(intPreferencesKey("overlay_opacity"), 70, validator = { it in 0..100 })
     val OVERLAY_NEXT_LINE = SettingKey(booleanPreferencesKey("overlay_next_line"), true)
     /** Whether touches go through the overlay to the app under it. */
     val OVERLAY_LOCKED = SettingKey(booleanPreferencesKey("overlay_locked"), false)
     /** Where the user left the overlay: at which side, and how far down as a share of the free height. */
     val OVERLAY_RIGHT = SettingKey(booleanPreferencesKey("overlay_right"), true)
-    val OVERLAY_DOWN = SettingKey(floatPreferencesKey("overlay_down"), 0.12f)
+    val OVERLAY_DOWN = SettingKey(floatPreferencesKey("overlay_down"), 0.12f, validator = { it in 0f..1f })
 
     /** The name of a [TunnelBackdrop]. */
-    val TUNNEL_BACKDROP = SettingKey(stringPreferencesKey("lyric_tunnel_backdrop"), TunnelBackdrop.Album.name)
+    val TUNNEL_BACKDROP = SettingKey(stringPreferencesKey("lyric_tunnel_backdrop"), TunnelBackdrop.Album.name, validator = nameOf<TunnelBackdrop>())
+
+    val ALL_KEYS: List<SettingKey<*>> by lazy {
+        listOf(
+            IS_FIRST_RUN, LAST_USED_VERSION, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
+            SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
+            OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE,
+        )
+    }
 }
 
 val LocalSettingsRepository = staticCompositionLocalOf<SettingsRepository> { error("No SettingsRepository provided") }

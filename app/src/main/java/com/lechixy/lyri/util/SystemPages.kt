@@ -28,7 +28,9 @@ fun Context.openNotificationAccess() = openFirst(
 )
 
 /** The system's switch that lets Lyri show over other apps. */
-fun Context.openOverlayAccess() = openFirst(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, appUri), Intent(Settings.ACTION_SETTINGS))
+fun Context.openOverlayAccess() = openFirst(overlayAccessPage(), Intent(Settings.ACTION_SETTINGS))
+
+internal fun Context.overlayAccessPage() = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, appUri)
 
 /** The system's page about Lyri. */
 fun Context.openAppInfo() = openFirst(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri), Intent(Settings.ACTION_SETTINGS))

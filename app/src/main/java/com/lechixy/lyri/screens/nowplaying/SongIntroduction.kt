@@ -40,12 +40,11 @@ private const val INTRO_MS = 4_500L
 
 /**
  * How the next song shows itself for a moment, or [SongIntro.Off]. With [details] in sight it does not have to. Left to
- * itself, a wide page slides the details in; in full screen and on a narrow page, where they would push the lyrics
- * away, a small card does.
+ * itself, a small card comes from the top: the details would push the lyrics away.
  */
-internal fun songIntro(choice: SongIntro, details: Boolean, fullscreen: Boolean, wide: Boolean): SongIntro = when {
+internal fun songIntro(choice: SongIntro, details: Boolean, fullscreen: Boolean): SongIntro = when {
     details && !fullscreen -> SongIntro.Off
-    choice == SongIntro.Automatic -> if (wide && !fullscreen) SongIntro.Details else SongIntro.Card
+    choice == SongIntro.Automatic -> SongIntro.Card
     else -> choice
 }
 
@@ -101,7 +100,7 @@ internal fun SongCard(shown: Boolean, nowPlaying: NowPlaying, cover: ImageBitmap
                     .border(1.dp, Color.White.copy(alpha = 0.1f), shape).padding(start = 10.dp, end = 22.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(cover, Color.Transparent, 12.dp, Modifier.size(56.dp))
+                Artwork(cover, 12.dp, Modifier.size(56.dp))
                 TrackInfo(nowPlaying, 19.sp, 1, Modifier.weight(1f, fill = false).padding(start = 14.dp))
             }
         }

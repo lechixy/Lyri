@@ -61,7 +61,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** The card's height as a share of its width. */
+/** The card's height as a share of its width; its words are as large as fit, so larger words take a higher card. */
 private const val HEIGHT_SHARE = 0.36f
 /** From Android 12 on, touches only go through a window of another app that is at most this solid. */
 private const val LOCKED_ALPHA = 0.8f
@@ -94,6 +94,8 @@ internal class OverlayWindow(
         relayout()
     }
 
+    // The place is worked out from the left edge in every language, so the gravity must not turn around in right-to-left ones.
+    @SuppressLint("RtlHardcoded")
     private val params = LayoutParams(0, 0, LayoutParams.TYPE_APPLICATION_OVERLAY, 0, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.LEFT
         title = "Lyri lyrics"
@@ -108,7 +110,7 @@ internal class OverlayWindow(
     private fun arrange() {
         val area = area()
         params.width = minOf((look.widthDp * density).toInt(), area.width - 2 * area.margin)
-        params.height = (params.width * HEIGHT_SHARE).toInt()
+        params.height = (params.width * HEIGHT_SHARE * look.textScale).toInt()
         val (x, y) = area.at(right, down, params.width, params.height)
         params.x = x
         params.y = y

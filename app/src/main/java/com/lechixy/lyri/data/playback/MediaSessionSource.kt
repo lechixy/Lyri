@@ -8,7 +8,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import androidx.core.app.NotificationManagerCompat
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.module.ApplicationScope
@@ -50,6 +50,11 @@ class MediaSessionSource @Inject constructor(
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val component = ComponentName(context, LyriNotificationListener::class.java)
     private val permissionCheck = MutableStateFlow(0)
+    /**
+     * Reads the sessions, one thing at a time. Each read waits for the other app and brings its cover along, which would
+     * hold up the page just as it moves to the next song.
+     */
+    private val reader = Handler(HandlerThread("media sessions").apply { start() }.looper)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val state: StateFlow<PlaybackSourceState> =
@@ -63,6 +68,10 @@ class MediaSessionSource @Inject constructor(
     }
 
     override fun send(origin: PlaybackOrigin, command: PlaybackCommand) {
+        reader.post { sendNow(origin, command) }
+    }
+
+    private fun sendNow(origin: PlaybackOrigin, command: PlaybackCommand) {
         val packageName = (origin as PlaybackOrigin.MediaSession).packageName
         val controllers = try {
             manager.getActiveSessions(component).filter { it.packageName == packageName }
@@ -91,7 +100,7 @@ class MediaSessionSource @Inject constructor(
     fun hasPermission(): Boolean = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
     private fun sessions(allowed: Set<String>?): Flow<PlaybackSourceState> = callbackFlow {
-        val handler = Handler(Looper.getMainLooper())
+        // Only the reader's thread touches these.
         val callbacks = mutableMapOf<MediaController, MediaController.Callback>()
         fun publish() {
             trySend(SessionSelector.stateFor({ manager.getActiveSessions(component).map(::snapshot) }, allowed))
@@ -105,7 +114,7 @@ class MediaSessionSource @Inject constructor(
                     override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
                     override fun onSessionDestroyed() = publish()
                 }
-                controller.registerCallback(callback, handler)
+                controller.registerCallback(callback, reader)
                 callbacks[controller] = callback
             }
         }
@@ -113,17 +122,22 @@ class MediaSessionSource @Inject constructor(
             attach(controllers.orEmpty())
             publish()
         }
-        val registered = try {
-            manager.addOnActiveSessionsChangedListener(listener, component, handler)
-            attach(manager.getActiveSessions(component))
-            true
-        } catch (_: SecurityException) {
-            false
+        var registered = false
+        reader.post {
+            registered = try {
+                manager.addOnActiveSessionsChangedListener(listener, component, reader)
+                attach(manager.getActiveSessions(component))
+                true
+            } catch (_: SecurityException) {
+                false
+            }
+            if (registered) publish() else trySend(PlaybackSourceState.NoPermission)
         }
-        if (registered) publish() else trySend(PlaybackSourceState.NoPermission)
         awaitClose {
-            if (registered) manager.removeOnActiveSessionsChangedListener(listener)
-            callbacks.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
+            reader.post {
+                if (registered) manager.removeOnActiveSessionsChangedListener(listener)
+                callbacks.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
+            }
         }
     }
 

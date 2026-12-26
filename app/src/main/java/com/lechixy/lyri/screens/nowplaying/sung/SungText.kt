@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -39,10 +39,10 @@ fun SungText(
     val painter = remember(symbols) { SungPainter(symbols) }
     val tap by rememberUpdatedState(onEffect)
     val anywhere by rememberUpdatedState(onTap)
-    val context = LocalContext.current
-    val actions = remember(model, context) {
+    val resources = LocalResources.current
+    val actions = remember(model, resources) {
         model.effects.mapIndexed { index, effect ->
-            CustomAccessibilityAction(context.getString(R.string.lyrics_replay_effect, model.text.substring(effect.start, effect.end))) {
+            CustomAccessibilityAction(resources.getString(R.string.lyrics_replay_effect, model.text.substring(effect.start, effect.end))) {
                 tap(index)
                 true
             }

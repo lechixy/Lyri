@@ -1,29 +1,29 @@
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 appcompat = "1.8.0"
-coilCompose = "3.6.3"
-coreKtx = "1.19.1"
+coilCompose = "3.7.0"
+coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
 coroutines = "1.11.0"
-datastorePreferences = "1.2.1"
-hiltAndroid = "2.60.1"
+datastorePreferences = "1.3.0"
+hiltAndroid = "2.61"
 hiltNavigationCompose = "1.4.0"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 kaml = "0.104.0"
-kotlinxSerializationJson = "1.11.0"
-lifecycleRuntimeKtx = "2.11.0"
-activityCompose = "1.13.0"
-kotlin = "2.4.21"
+kotlinxSerializationJson = "1.13.0"
+lifecycleRuntimeKtx = "2.11.1"
+activityCompose = "1.13.1"
+kotlin = "2.5.0"
 ksp = "2.3.12"
 kuromoji = "0.9.0"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 adaptive = "1.3.0"
 markwon = "4.6.2"
-material3 = "1.5.0-beta01"
+material3 = "1.5.0"
 navigationCompose = "2.10.2"
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 room = "2.8.5"
 
 [libraries]
@@ -57,6 +57,7 @@ hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hiltA
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hiltAndroid" }
 hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNavigationCompose" }
 kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kuromoji-ipadic = { module = "com.atilika.kuromoji:kuromoji-ipadic", version.ref = "kuromoji" }

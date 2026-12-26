@@ -1,5 +1,7 @@
 package com.lechixy.lyri.screens.welcome
 
+import androidx.compose.runtime.rememberUpdatedState
+import com.lechixy.lyri.screens.settings.LocalSettingsBackupActions
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -9,6 +11,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -89,6 +92,7 @@ import kotlinx.coroutines.delay
 internal enum class WelcomeStep(val tint: AlbumColors) {
     Hello(AlbumColors(Color(0xFFD9B8FF), Color(0xFFFF9CCB), Color(0xFFAECFFF))),
     Access(AlbumColors(Color(0xFF9BE8C8), Color(0xFF9FCAF5), Color(0xFFD5F5A8))),
+    Backup(AlbumColors(Color(0xFF9FDDF5), Color(0xFFA9F0C6), Color(0xFFC9B6FF))),
     Look(AlbumColors(Color(0xFFFFB9D8), Color(0xFFFFD08A), Color(0xFFD9B8FF))),
     Floating(AlbumColors(Color(0xFFA9C4FF), Color(0xFFC9B6FF), Color(0xFF9BE8E4))),
     Ready(AlbumColors(Color(0xFFFFDC8F), Color(0xFFFFA9B8), Color(0xFFC9B6FF))),
@@ -102,6 +106,10 @@ internal data class WelcomeState(
     val tunnel: Boolean = false,
     val canFloat: Boolean = false,
     val floating: Boolean = false,
+    /** Whether a backup of an earlier install is at hand. */
+    val backupFound: Boolean = false,
+    /** False while a backup is looked for or read. */
+    val backupReady: Boolean = true,
     /** The looks of [SampleThemes], as far as they are loaded. */
     val styles: Map<String, ThemeStyle> = emptyMap(),
     val motion: Boolean = true,
@@ -116,6 +124,8 @@ internal class WelcomeActions(
     val onAppInfo: () -> Unit = {},
     val onTunnel: (Boolean) -> Unit = {},
     val onFloating: (Boolean) -> Unit = {},
+    val onRestore: () -> Unit = {},
+    val onPickBackup: () -> Unit = {},
     val onDone: () -> Unit = {},
 )
 
@@ -128,10 +138,12 @@ fun WelcomeScreen(viewModel: SettingsViewModel, library: LibraryViewModel = hilt
     val hasAccess by viewModel.hasPermission.collectAsStateWithLifecycle()
     val song by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val again by viewModel.tourAgain.collectAsStateWithLifecycle()
+    // Kept as it was, so nothing changes on the page while the tour fades out.
+    val again = remember { viewModel.tourAgain.value }
     val themes by library.themes.collectAsStateWithLifecycle()
     val motion = rememberMotionAllowed(particles = true)
     val overlay = rememberOverlaySwitch()
+    val backup by rememberUpdatedState(LocalSettingsBackupActions.current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         // Access may also be given beside the app, in a split screen, without leaving it.
@@ -144,9 +156,17 @@ fun WelcomeScreen(viewModel: SettingsViewModel, library: LibraryViewModel = hilt
     }
     val styles = remember(themes) { themes.orEmpty().filter { it.id in SampleThemes }.associate { it.id to it.style } }
     WelcomeTour(
-        WelcomeState(hasAccess, song, rememberTunnel(settings ?: LyriSettings(), motion), overlay.allowed, overlay.on, styles, motion, again),
+        WelcomeState(hasAccess, song, rememberTunnel(settings ?: LyriSettings(), motion), overlay.allowed, overlay.on, backup?.restoreFoundBackup != null, backup?.tourImportEnabled == true, styles, motion, again),
         remember(viewModel, context, overlay.allowed) {
-            WelcomeActions(context::openNotificationAccess, context::openAppInfo, viewModel::setTunnel, overlay.onChange, viewModel::completeOnboarding)
+            WelcomeActions(
+                context::openNotificationAccess, context::openAppInfo, viewModel::setTunnel, overlay.onChange,
+                onRestore = { backup?.restoreFoundBackup?.invoke() }, onPickBackup = { backup?.tourImport?.invoke() },
+                onDone = {
+                    // Whoever leaves the tour without a restore has turned the offer down.
+                    val open = backup
+                    if (open == null) viewModel.completeOnboarding() else open.finishStartupRestore(viewModel::completeOnboarding)
+                },
+            )
         },
     )
 }
@@ -156,7 +176,8 @@ fun WelcomeScreen(viewModel: SettingsViewModel, library: LibraryViewModel = hilt
 internal fun WelcomeTour(state: WelcomeState, actions: WelcomeActions, modifier: Modifier = Modifier) {
     var step by rememberSaveable { mutableStateOf(WelcomeStep.Hello) }
     var asked by rememberSaveable { mutableStateOf(false) }
-    val go = { by: Int -> step = WelcomeStep.entries[(step.ordinal + by).coerceIn(0, WelcomeStep.entries.lastIndex)] }
+    val go = { by: Int -> step = step.moved(by) }
+    val swipe = rememberPageSwipe(step) { step = it }
     // On the first page of the first start, back leaves the app as anywhere else.
     BackHandler(step != WelcomeStep.Hello || state.again) { if (step == WelcomeStep.Hello) actions.onDone() else go(-1) }
 
@@ -167,7 +188,7 @@ internal fun WelcomeTour(state: WelcomeState, actions: WelcomeActions, modifier:
     )
     MaterialTheme(scheme, typography = MaterialTheme.typography) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
-            Box(modifier.fillMaxSize().background(Night)) {
+            Box(modifier.fillMaxSize().background(Night).then(swipe.modifier)) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint.secondary.copy(alpha = 0.16f), Color.Transparent, tint.primary.copy(alpha = 0.1f)))))
                 Stars(step, state.motion, tint)
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -179,7 +200,7 @@ internal fun WelcomeTour(state: WelcomeState, actions: WelcomeActions, modifier:
                         }
                     }
                     Pages(
-                        step, state, actions, asked, tint, { step = it }, Modifier.weight(1f).fillMaxWidth(),
+                        swipe.pages, state, actions, asked, tint, { step = it }, Modifier.weight(1f).fillMaxWidth(),
                     )
                     Controls(
                         step, state, asked,
@@ -228,16 +249,17 @@ private fun AnimatedContentTransitionScope<WelcomeStep>.turn(motion: Boolean, sh
 }
 
 @Composable
-private fun Pages(step: WelcomeStep, state: WelcomeState, actions: WelcomeActions, asked: Boolean, tint: AlbumColors, onStep: (WelcomeStep) -> Unit, modifier: Modifier) {
+private fun Pages(pages: Transition<WelcomeStep>, state: WelcomeState, actions: WelcomeActions, asked: Boolean, tint: AlbumColors, onStep: (WelcomeStep) -> Unit, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         val high = maxHeight
         val beside = maxWidth >= 720.dp || maxWidth > maxHeight
         val art = @Composable { place: Modifier ->
-            AnimatedContent(step, place.clearAndSetSemantics { }, { turn(state.motion, 0.34f) }, Alignment.Center, label = "picture") { page ->
+            pages.AnimatedContent(place.clearAndSetSemantics { }, { turn(state.motion, 0.34f) }, Alignment.Center) { page ->
                 val fill = Modifier.fillMaxSize()
                 when (page) {
                     WelcomeStep.Hello -> HelloArt(state.styles, state.motion, fill)
                     WelcomeStep.Access -> AccessArt(state.hasAccess, tint, state.motion, fill)
+                    WelcomeStep.Backup -> AccessArt(state.backupFound, tint, state.motion, fill, from = R.drawable.ic_folder)
                     WelcomeStep.Look -> LookArt(state.tunnel, tint, state.motion, fill)
                     WelcomeStep.Floating -> FloatingArt(state.floating, tint, state.motion, fill)
                     WelcomeStep.Ready -> ReadyArt(state.hasAccess, tint, state.motion, fill)
@@ -245,7 +267,7 @@ private fun Pages(step: WelcomeStep, state: WelcomeState, actions: WelcomeAction
             }
         }
         val words = @Composable { place: Modifier ->
-            AnimatedContent(step, place, { turn(state.motion, 0.14f) }, Alignment.Center, label = "words") { page ->
+            pages.AnimatedContent(place, { turn(state.motion, 0.14f) }, Alignment.Center) { page ->
                 WelcomePage(page, state, actions, asked, centered = !beside, onStep)
             }
         }

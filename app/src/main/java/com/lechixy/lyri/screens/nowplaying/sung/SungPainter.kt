@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.core.graphics.withSave
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -260,73 +261,73 @@ class SungPainter(private val symbols: SymbolPainter?) {
             val word = part.word
             val palette = palettes.getOrNull(part.cue)
             val level = if (palette == null) 0f else if (frame.static) 1f else frame.level(part.cue)
-            val saved = canvas.save()
 
-            var swell = 0f
-            var glow = 0f
-            if (word != null && frame.motion) {
-                swell = letterSwell(word, letter.letter.index, letter.letter.count, frame.positionMs)
-                glow = letterGlow(word, frame.positionMs)
-                if (!frame.active) {
-                    val since = frame.settlingMs
-                    swell *= if (since in 0f..SETTLE_LETTER_MS) 1 - SettleLetter.transform(since / SETTLE_LETTER_MS) else 0f
-                    glow *= if (since in 0f..SETTLE_GLOW_MS) 1 - EaseOut.transform(since / SETTLE_GLOW_MS) else 0f
+            canvas.withSave {
+                var swell = 0f
+                var glow = 0f
+                if (word != null && frame.motion) {
+                    swell = letterSwell(word, letter.letter.index, letter.letter.count, frame.positionMs)
+                    glow = letterGlow(word, frame.positionMs)
+                    if (!frame.active) {
+                        val since = frame.settlingMs
+                        swell *= if (since in 0f..SETTLE_LETTER_MS) 1 - SettleLetter.transform(since / SETTLE_LETTER_MS) else 0f
+                        glow *= if (since in 0f..SETTLE_GLOW_MS) 1 - EaseOut.transform(since / SETTLE_GLOW_MS) else 0f
+                    }
                 }
-            }
-            val centreX = run.left + run.width / 2
-            val top = layout.lineTop(run.line)
-            val pivotY = top + 0.85f * layout.lineHeight
-            var alpha = 1f
-            // A held letter keeps its swell while its theme moves it; without that it would shrink and grow again in one frame.
-            if (swell > 0f) canvas.scale(1 + swell, 1 + swell, centreX, pivotY)
-            val pose = pose.takeIf { move(part, letter.letter, previewed) }
-            if (pose != null) {
-                val origin = letterMotion(part)!!.origin
-                val originX = run.left + run.width * origin[0]
-                val originY = top + layout.lineHeight * origin[1]
-                canvas.translate(originX + pose.x * em, originY + pose.y * em)
-                canvas.rotate(pose.turn)
-                if (pose.skew != 0f) canvas.skew(tan(pose.skew * PI / 180).toFloat(), 0f)
-                canvas.scale(pose.scaleX, pose.scaleY)
-                canvas.translate(-originX, -originY)
-                alpha = pose.alpha
-            }
+                val centreX = run.left + run.width / 2
+                val top = layout.lineTop(run.line)
+                val pivotY = top + 0.85f * layout.lineHeight
+                var alpha = 1f
+                // A held letter keeps its swell while its theme moves it; without that it would shrink and grow again in one frame.
+                if (swell > 0f) canvas.scale(1 + swell, 1 + swell, centreX, pivotY)
+                val pose = pose.takeIf { move(part, letter.letter, previewed) }
+                if (pose != null) {
+                    val origin = letterMotion(part)!!.origin
+                    val originX = run.left + run.width * origin[0]
+                    val originY = top + layout.lineHeight * origin[1]
+                    canvas.translate(originX + pose.x * em, originY + pose.y * em)
+                    canvas.rotate(pose.turn)
+                    if (pose.skew != 0f) canvas.skew(tan(pose.skew * PI / 180).toFloat(), 0f)
+                    canvas.scale(pose.scaleX, pose.scaleY)
+                    canvas.translate(-originX, -originY)
+                    alpha = pose.alpha
+                }
 
-            var strength = 0f
-            var colour = Color.Transparent
-            var sigma = 0f
-            if (!previewed && word != null && (frame.active || glow > 0f || level > 0f)) {
-                strength = min(1f, glow * 2.6f + if (palette != null) level * 0.7f else 0f)
-                colour = if (palette != null) mixOklab(frame.colors.accent, palette.end, level) else mixSrgb(Color.White, frame.colors.accent, 0.6f)
-                sigma = max(4 * scope.density, 0.16f * em) + if (palette != null) level * 0.28f * em else 0f
-            }
-            if (pose != null && palette != null) {
-                // The word's glow gives way to the motion's and comes back as the letter does, never in one frame.
-                val rest = if (strength > 0f) pose.rest else 0f
-                strength = min(1f, palette.end.alpha * pose.glow + strength * rest) * alpha
-                colour = if (rest > 0f) mixOklab(palette.end, colour, rest) else palette.end
-                sigma = 0.35f * em + (sigma - 0.35f * em) * rest
-            }
-            if (strength > 0.01f) shadow(run, colour.copy(alpha = strength), sigma)
+                var strength = 0f
+                var colour = Color.Transparent
+                var sigma = 0f
+                if (!previewed && word != null && (frame.active || glow > 0f || level > 0f)) {
+                    strength = min(1f, glow * 2.6f + if (palette != null) level * 0.7f else 0f)
+                    colour = if (palette != null) mixOklab(frame.colors.accent, palette.end, level) else mixSrgb(Color.White, frame.colors.accent, 0.6f)
+                    sigma = max(4 * scope.density, 0.16f * em) + if (palette != null) level * 0.28f * em else 0f
+                }
+                if (pose != null && palette != null) {
+                    // The word's glow gives way to the motion's and comes back as the letter does, never in one frame.
+                    val rest = if (strength > 0f) pose.rest else 0f
+                    strength = min(1f, palette.end.alpha * pose.glow + strength * rest) * alpha
+                    colour = if (rest > 0f) mixOklab(palette.end, colour, rest) else palette.end
+                    sigma = 0.35f * em + (sigma - 0.35f * em) * rest
+                }
+                if (strength > 0.01f) shadow(run, colour.copy(alpha = strength), sigma)
 
-            when {
-                previewed && palette != null ->
-                    letterGradient(run, previewPalette(palette))
-                word != null && frame.active -> {
-                    val reach = (layout.sweep?.reach(placed.target, front) ?: 0f) - letter.along
-                    paint.shader = fillShader(if (run.rtl) run.right else run.left, run.width, run.rtl, reach, fillColours(part, palette), mirage(part, false))
+                when {
+                    previewed && palette != null ->
+                        letterGradient(run, previewPalette(palette))
+                    word != null && frame.active -> {
+                        val reach = (layout.sweep?.reach(placed.target, front) ?: 0f) - letter.along
+                        paint.shader = fillShader(if (run.rtl) run.right else run.left, run.width, run.rtl, reach, fillColours(part, palette), mirage(part, false))
+                    }
+                    word == null && palette != null && (frame.active || frame.static) -> letterGradient(run, litPalette(palette, level, frame.colors.sung))
+                    palette != null && level > 0f -> letterGradient(run, litPalette(palette, level, frame.base))
+                    else -> {
+                        paint.shader = null
+                        paint.color = frame.base.toArgb()
+                    }
                 }
-                word == null && palette != null && (frame.active || frame.static) -> letterGradient(run, litPalette(palette, level, frame.colors.sung))
-                palette != null && level > 0f -> letterGradient(run, litPalette(palette, level, frame.base))
-                else -> {
-                    paint.shader = null
-                    paint.color = frame.base.toArgb()
-                }
+                if (alpha < 1f) paint.alpha = (paint.alpha * alpha).toInt()
+                text(run, paint)
+                paint.shader = null
             }
-            if (alpha < 1f) paint.alpha = (paint.alpha * alpha).toInt()
-            text(run, paint)
-            paint.shader = null
-            canvas.restoreToCount(saved)
         }
 
         private fun letterMotion(part: SungPart) = model.style(part.cue)?.let { symbols?.letters(it) }

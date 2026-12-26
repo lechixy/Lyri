@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -122,12 +123,15 @@ private val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 /** The site's scroll spring: stiffness 170, damping 23 (as a ratio of critical damping, 2·√170). */
 private val ScrollSpring = spring(stiffness = 170f, dampingRatio = 23f / (2f * sqrt(170f)), visibilityThreshold = 0.5f)
 
+/** How much larger than usual the user wants the lyrics; see [com.lechixy.lyri.data.settings.LyricTextSize]. */
+internal val LocalLyricScale = staticCompositionLocalOf { 1f }
+
 /** The site's lyric type: heavy, slightly tight, 1.25 line height; backing vocals smaller under the lead. */
 @Composable
 fun leadType(): SungType {
     val base = MaterialTheme.typography.headlineMedium.fontSize.value
     val window = LocalWindowInfo.current.containerSize.width
-    return SungType(with(LocalDensity.current) { lyricSizeSp(base, window.toDp().value).sp.toPx() }, 720, -0.025f, 1.25f)
+    return SungType(with(LocalDensity.current) { (lyricSizeSp(base, window.toDp().value) * LocalLyricScale.current).sp.toPx() }, 720, -0.025f, 1.25f)
 }
 
 /** The lyric size for a window: [base] on phones, larger on wide windows, where the lyrics are read from further away. */

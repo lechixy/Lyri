@@ -32,7 +32,10 @@ object DatabaseModule {
     fun creditsCache(database: LyriDatabase, json: Json): CreditsCache = RoomCreditsCache(database.lyricsDao(), json)
 
     @Provides @Singleton
-    fun songChoices(database: LyriDatabase, json: Json): SongChoices = RoomSongChoices(database.songChoiceDao(), json)
+    fun roomSongChoices(database: LyriDatabase, json: Json): RoomSongChoices = RoomSongChoices(database.songChoiceDao(), json)
+
+    @Provides
+    fun songChoices(choices: RoomSongChoices): SongChoices = choices
 
     @Provides @Singleton
     fun library(database: LyriDatabase, json: Json): LibraryRepository = LibraryRepository(database.libraryDao(), json)

@@ -15,6 +15,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -58,11 +61,7 @@ class SymbolPainter(private val sheet: MotionSheet) {
             PreparedMotion(motion(style), style, palette, em, density, box.width, box.height)
         }
         drawIntoCanvas { canvas ->
-            val native = canvas.nativeCanvas
-            val saved = native.save()
-            native.translate(box.left, box.top)
-            motion.draw(native, elapsedMs, burstMs)
-            native.restoreToCount(saved)
+            canvas.nativeCanvas.withTranslation(box.left, box.top) { motion.draw(this, elapsedMs, burstMs) }
         }
     }
 }
@@ -314,37 +313,31 @@ private class PreparedMotion(motion: SymbolMotion, style: ThemeStyle, palette: E
             val progress = animation?.progress(elapsedMs, burstMs) ?: 0f
             val opacity = animation?.opacityAt(progress, shape.opacity) ?: shape.opacity
             if (opacity <= 0.002f) return
-            val saved = canvas.save()
-            canvas.translate(shape.shift[0] * w, shape.shift[1] * h)
-            animation?.let { apply(canvas, it.matrixAt(progress, w, h, em, direction), shape.origin[0] * w, shape.origin[1] * h) }
-            if (opacity < 0.998f || mask != null) canvas.saveLayerAlpha(-margin, -margin, w + margin, h + margin, (opacity * 255).toInt())
-            clip?.let(canvas::clipPath)
-            if (shadows.isNotEmpty()) {
-                canvas.save()
-                canvas.clipOutPath(outline)
-                shadows.forEach { (path, paint) -> canvas.drawPath(path, paint) }
-                canvas.restore()
-            }
-            for ((tile, paint) in fills) {
-                if (tile == null) canvas.drawPath(outline, paint) else {
-                    canvas.save()
-                    canvas.clipPath(outline)
-                    canvas.drawRect(tile, paint)
-                    canvas.restore()
+            canvas.withSave {
+                canvas.translate(shape.shift[0] * w, shape.shift[1] * h)
+                animation?.let { apply(canvas, it.matrixAt(progress, w, h, em, direction), shape.origin[0] * w, shape.origin[1] * h) }
+                if (opacity < 0.998f || mask != null) canvas.saveLayerAlpha(-margin, -margin, w + margin, h + margin, (opacity * 255).toInt())
+                clip?.let(canvas::clipPath)
+                if (shadows.isNotEmpty()) {
+                    canvas.withSave {
+                        clipOutPath(outline)
+                        shadows.forEach { (path, paint) -> drawPath(path, paint) }
+                    }
                 }
-            }
-            for ((path, paint) in borders) {
-                val ring = dashedRing
-                if (ring == null) canvas.drawPath(path, paint) else {
-                    canvas.save()
-                    canvas.clipPath(ring)
-                    canvas.drawPath(path, paint)
-                    canvas.restore()
+                for ((tile, paint) in fills) {
+                    if (tile == null) canvas.drawPath(outline, paint) else {
+                        canvas.withClip(outline) { drawRect(tile, paint) }
+                    }
                 }
+                for ((path, paint) in borders) {
+                    val ring = dashedRing
+                    if (ring == null) canvas.drawPath(path, paint) else {
+                        canvas.withClip(ring) { drawPath(path, paint) }
+                    }
+                }
+                if (text != null) drawGlyph(canvas, text, animation?.blurAt(progress) ?: 0f)
+                mask?.let { canvas.drawRect(-margin, -margin, w + margin, h + margin, it) }
             }
-            if (text != null) drawGlyph(canvas, text, animation?.blurAt(progress) ?: 0f)
-            mask?.let { canvas.drawRect(-margin, -margin, w + margin, h + margin, it) }
-            canvas.restoreToCount(saved)
         }
 
         private fun drawGlyph(canvas: Canvas, text: String, blurDp: Float) {

@@ -41,10 +41,12 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Kelime kelime eşlik et:** sözler sesle birlikte dolar, geri vokaller kendi satırında, ikinci şarkıcının satırları karşı tarafta durur.
 - **Kelimelerin canlanışını izle:** Türkçe ve İngilizce 400'den fazla kelime teması; her birinin kendi renkleri, sembolleri ve harf hareketleri var.
 - **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm.
+- **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak.
 - **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler.
 - **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin.
 - **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde küçük bir kart.
 - **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
+- **Düzenini koru:** ayarların, kütüphanen ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
 - **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.
 - **Dilini seç:** Türkçe ve İngilizce, sistem dilini takip etme seçeneğiyle.
 
@@ -94,7 +96,7 @@ Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `
 - Lyri bildirim erişimini yalnızca müzik uygulamalarının medya kontrollerine ulaşmak için kullanır. Bildirimlerinin içeriğini okumaz.
 - Söz bulmak için şarkının adını ve sanatçısını, servis alıyorsa albümünü ve süresini açık olan söz kaynaklarına gönderir; söz yazarları için [MusicBrainz](https://musicbrainz.org)'e sorabilir.
 - Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar.
-- Ayarların, kütüphanen ve bulunan sözler cihazında kalır. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
+- Ayarların, kütüphanen ve bulunan sözler cihazında kalır. Otomatik yedek, İndirilenler klasöründe düz bir dosyadır; başka söz seçtiğin veya zamanını kaydırdığın şarkıları da içerir ve Android'in kendi yedeğine girebilir. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
 - Sözler sahiplerine aittir ve her şarkının altında adı yazan servisten gelir. Lyri bu servislerle veya herhangi bir müzik uygulamasıyla bağlantılı değildir.
 
 ## Katkıda bulunma

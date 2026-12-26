@@ -69,6 +69,7 @@ import com.lechixy.lyri.data.tunnel.TunnelUnit
 import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.EmphasisLevels
 import com.lechixy.lyri.screens.nowplaying.EmphasisPalette
+import com.lechixy.lyri.screens.nowplaying.LocalLyricScale
 import com.lechixy.lyri.screens.nowplaying.UnsungGrey
 import com.lechixy.lyri.screens.nowplaying.mixSrgb
 import com.lechixy.lyri.screens.nowplaying.motion.BURST_TAIL_MS
@@ -138,13 +139,13 @@ private class TunnelScene(private val units: List<TunnelUnit>, private val look:
     private var clockMs = 0L
     private var shownUnit = -1
 
-    fun advance(positionMs: Long, timeMs: Double, dtMs: Double, size: IntSize, density: Float) {
+    fun advance(positionMs: Long, timeMs: Double, dtMs: Double, size: IntSize, density: Float, scale: Float) {
         val width = size.width / density
         val height = size.height / density
         if (width <= 0 || height <= 0) return
         // While the stage changes its size, as on the way to full screen, the words laid out before are drawn larger or
         // smaller; laying all of them out again on every frame would make it stutter.
-        val sizePx = tunnelFontSize(width.toDouble(), height.toDouble()).toFloat() * density
+        val sizePx = tunnelFontSize(width.toDouble(), height.toDouble()).toFloat() * scale * density
         zoom = sizePx / type.sizePx
         if (this.density != density || zoom !in 0.5f..2f) {
             release()
@@ -158,7 +159,7 @@ private class TunnelScene(private val units: List<TunnelUnit>, private val look:
             val layout = item(index).layout
             UnitSize(layout.textWidth * zoom / density.toDouble(), layout.height * zoom / density.toDouble(), width.toDouble())
         }
-        val placed = flight.placements.mapTo(HashSet()) { it.index }
+        val placed = flight.placements.flatMapTo(HashSet()) { listOfNotNull(it.index, flight.leadOf(it.index)) }
         items.entries.removeAll { (index, item) -> (index !in placed).also { gone -> if (gone) graphics.releaseGraphicsLayer(item.layer) } }
         showCue()
     }
@@ -282,6 +283,7 @@ fun TunnelLyrics(
     val sheet = rememberMotionSheet()
     val graphics = LocalGraphicsContext.current
     val density = LocalDensity.current.density
+    val scale = LocalLyricScale.current
     val look = remember(themes, sheet, motionAllowed, particles) { TunnelLook(themes, sheet, motionAllowed, particles) }
     SideEffect { look.colors = SungColors(Color.White, UnsungGrey, UnsungGrey, accent) }
     val flight = remember(units, sky) { sky.board(units) }
@@ -293,7 +295,7 @@ fun TunnelLyrics(
     var frame by remember { mutableIntStateOf(0) }
     val size = remember { mutableStateOf(IntSize.Zero) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(scene, lifecycle, density) {
+    LaunchedEffect(scene, lifecycle, density, scale) {
         val probe = SpeedProbe()
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var previous = withFrameNanos { it }
@@ -301,7 +303,7 @@ fun TunnelLyrics(
                 val gap = (now - previous) / 1e6
                 previous = now
                 if (slow != null && probe.add(gap)) slow?.invoke()
-                scene.advance(position(), now / 1e6, gap, size.value, density)
+                scene.advance(position(), now / 1e6, gap, size.value, density, scale)
                 frame++
             }
         }

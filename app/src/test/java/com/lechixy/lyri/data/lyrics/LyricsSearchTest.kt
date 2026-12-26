@@ -2,6 +2,7 @@ package com.lechixy.lyri.data.lyrics
 
 import com.lechixy.lyri.testing.FakeLyricsCache
 import com.lechixy.lyri.testing.FakeTimeSource
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -28,7 +29,7 @@ class LyricsSearchTest {
     private fun song(id: Int, artist: String, seconds: Int, lyrics: String) =
         """{"id":$id,"trackName":"Shape of You","artistName":"$artist","albumName":"Divide","duration":$seconds.0,$lyrics}"""
 
-    @Test fun bestMatchesComeFirstAndEmptyOnesAreLeftOut() = runTest {
+    @Test fun bestMatchesComeFirstAndEmptyOnesAreLeftOut() = runBlocking { // the server answers in real time, which a test clock would skip
         val synced = """"syncedLyrics":"[00:01.00]a""""
         respond(200, listOf(
             song(1, "Cover Band", 234, synced), song(2, "Ed Sheeran", 263, synced), song(3, "Ed Sheeran", 233, """"plainLyrics":"a""""),
@@ -44,7 +45,7 @@ class LyricsSearchTest {
         }
     }
 
-    @Test fun rateLimitIsSharedWithTheLyrics() = runTest {
+    @Test fun rateLimitIsSharedWithTheLyrics() = runBlocking { // the server answers in real time, which a test clock would skip
         respond(429)
         assertEquals(LyricsSearchResult.RateLimited(time.now + 60_000), repository.search("a", track))
         assertEquals(LyricsResult.RateLimited(time.now + 60_000), repository.get(track))

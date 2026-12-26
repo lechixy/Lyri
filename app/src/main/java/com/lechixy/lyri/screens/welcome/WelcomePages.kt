@@ -79,6 +79,7 @@ internal fun WelcomePage(step: WelcomeStep, state: WelcomeState, actions: Welcom
     val (title, body) = when (step) {
         WelcomeStep.Hello -> R.string.welcome_title to R.string.welcome_body
         WelcomeStep.Access -> R.string.welcome_access_title to R.string.welcome_access_body
+        WelcomeStep.Backup -> R.string.welcome_backup_title to if (state.backupFound) R.string.welcome_backup_found_body else R.string.welcome_backup_body
         WelcomeStep.Look -> R.string.welcome_look_title to R.string.welcome_look_body
         WelcomeStep.Floating -> R.string.welcome_floating_title to R.string.welcome_floating_body
         WelcomeStep.Ready -> if (state.hasAccess) R.string.welcome_done_title to R.string.welcome_done_body else R.string.welcome_almost_title to R.string.welcome_almost_body
@@ -94,6 +95,7 @@ internal fun WelcomePage(step: WelcomeStep, state: WelcomeState, actions: Welcom
             when (step) {
                 WelcomeStep.Hello -> {}
                 WelcomeStep.Access -> AccessPage(state, actions, asked)
+                WelcomeStep.Backup -> BackupPage(state, actions)
                 WelcomeStep.Look -> LookPage(state, actions)
                 WelcomeStep.Floating -> FloatingPage(state, actions)
                 WelcomeStep.Ready -> ReadyPage(state, onStep)
@@ -163,6 +165,27 @@ private fun Notice(title: String, body: String, modifier: Modifier = Modifier) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+/** Brings back the backup that was found, or one the user picks. */
+@Composable
+private fun BackupPage(state: WelcomeState, actions: WelcomeActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.backupFound) FileAction(R.drawable.ic_reset, R.string.settings_backup_restore, state.backupReady, actions.onRestore, Modifier.arrive(2, state.motion))
+        FileAction(R.drawable.ic_folder, R.string.settings_backup_choose_file, state.backupReady, actions.onPickBackup, Modifier.arrive(3, state.motion))
+    }
+}
+
+@Composable
+private fun FileAction(icon: Int, title: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(CardShape).background(Color.White.copy(alpha = 0.07f)).clickable(enabled, role = Role.Button, onClick = onClick).padding(16.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        IconSpot(icon, enabled)
+        Text(stringResource(title), Modifier.weight(1f), Color.White.copy(alpha = if (enabled) 1f else 0.5f), style = MaterialTheme.typography.titleMedium)
+        Icon(painterResource(R.drawable.ic_arrow_forward), null, Modifier.size(18.dp), Color.White.copy(alpha = 0.4f))
     }
 }
 

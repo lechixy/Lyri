@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -43,14 +45,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -63,6 +65,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackOrigin
@@ -80,11 +85,11 @@ internal fun NowPlaying.songKey() = SongKey(title, artist, album)
 internal fun lyricTextStyle(size: TextUnit, weight: Int = 720) =
     TextStyle(fontSize = size, fontWeight = FontWeight(weight), letterSpacing = (-0.025).em, lineHeight = 1.18.em)
 
-/** The cover with an even glow around it; an elevation shadow would fall away from the light at the top of the screen. */
+/** The cover; [coverAura] lights it from behind. */
 @Composable
-internal fun Artwork(cover: ImageBitmap?, glow: Color, radius: Dp, modifier: Modifier) {
+internal fun Artwork(cover: ImageBitmap?, radius: Dp, modifier: Modifier) {
     val shape = RoundedCornerShape(radius)
-    Crossfade(cover, modifier.dropShadow(shape, Shadow(radius = radius * 2.4f, color = glow, alpha = 0.6f)), tween(SONG_FADE_MS), label = "cover") { shown ->
+    Crossfade(cover, modifier, tween(SONG_FADE_MS), label = "cover") { shown ->
         if (shown != null) Image(shown, null, Modifier.fillMaxSize().clip(shape), contentScale = ContentScale.Crop)
         else Box(Modifier.fillMaxSize().clip(shape).background(LocalContentColor.current.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_music_note), null, Modifier.fillMaxSize(0.3f), LocalContentColor.current.copy(alpha = 0.35f))
@@ -111,15 +116,32 @@ internal fun TrackInfo(nowPlaying: NowPlaying, titleSize: TextUnit, titleLines: 
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(song.title, style = lyricTextStyle(titleSize), maxLines = titleLines, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOf(song.artist, appName).filter { it.isNotBlank() }.joinToString(" · "),
-                style = lyricTextStyle(titleSize * 0.58f, 560),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = LocalContentColor.current.copy(alpha = 0.68f),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val style = lyricTextStyle(titleSize * 0.58f, 560)
+                val color = LocalContentColor.current.copy(alpha = 0.68f)
+                if (song.artist.isNotBlank()) {
+                    // The artist gives way, so the app's name stays whole.
+                    Text(song.artist, Modifier.weight(1f, fill = false), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
+                    Text(" · ", style = style, color = color)
+                }
+                val iconSize = with(LocalDensity.current) { (titleSize * 0.68f).toDp() }
+                Icon(rememberAppSymbol(song.origin), null, Modifier.padding(end = 5.dp).size(iconSize), color)
+                Text(appName, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
+            }
         }
     }
+}
+
+/** The sign of the app the music comes from, to be painted in the text's colour; a note for an app without one. */
+@Composable
+private fun rememberAppSymbol(origin: PlaybackOrigin): Painter {
+    val packages = LocalContext.current.packageManager
+    val symbol = remember(origin) {
+        when (origin) {
+            is PlaybackOrigin.MediaSession -> packages.appSymbol(origin.packageName)?.let { BitmapPainter(it.asImageBitmap(), filterQuality = FilterQuality.High) }
+        }
+    }
+    return symbol ?: painterResource(R.drawable.ic_music_note)
 }
 
 /** Slides from where the last song was to where this one is instead of jumping. */

@@ -48,6 +48,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -263,7 +265,7 @@ private fun ChoiceDialog(
     var chosen by rememberSaveable { mutableStateOf(current) }
     val list = rememberLazyListState(options.indexOfFirst { it.first == current }.coerceAtLeast(0))
     // On a phone held sideways the two stand beside each other.
-    val low = LocalConfiguration.current.screenHeightDp < 480
+    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
     PredictiveAlertDialog(
         onDismiss,
         confirmButton = {

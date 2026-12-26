@@ -15,11 +15,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.screens.nowplaying.sung.SungLayout
@@ -30,17 +33,21 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
+/** The room between the song and the lines of a list, on top of the song's own margin: the light around the cover must not reach the words. */
+internal val ListGap = 24.dp
+
 /** Where the song and the lyrics are on a wide page, in pixels. The song may lie partly or wholly off its place. */
 internal data class SongPlaces(val songLeft: Float, val stageLeft: Float, val stageWidth: Float)
 
 /**
  * Places a song [songWidth] wide beside its lyrics on a page [width] wide. [shown] is how much of the song shows, 0 to 1.
- * As a list, whose lines take [listWidth], both stand in the middle; the tunnel ([tunnel] 1) takes all the room it can get.
+ * As a list, whose lines take [listWidth], both stand in the middle with [gap] between them; the tunnel ([tunnel] 1) takes
+ * all the room it can get, that of the gap as well.
  */
-internal fun songPlaces(width: Float, songWidth: Float, listWidth: Float, shown: Float, tunnel: Float): SongPlaces {
-    val list = min(listWidth, width - songWidth)
-    val margin = max(0f, (width - songWidth * shown - list) / 2) * (1 - tunnel)
-    return SongPlaces(margin - songWidth * (1 - shown), margin + songWidth * shown, width - lerp(songWidth, songWidth * shown, tunnel))
+internal fun songPlaces(width: Float, songWidth: Float, listWidth: Float, gap: Float, shown: Float, tunnel: Float): SongPlaces {
+    val list = min(listWidth, width - songWidth - gap)
+    val margin = max(0f, (width - (songWidth + gap) * shown - list) / 2) * (1 - tunnel)
+    return SongPlaces(margin - songWidth * (1 - shown), margin + (songWidth + gap * (1 - tunnel)) * shown, width - lerp(songWidth + gap, songWidth * shown, tunnel))
 }
 
 /** Whether a drag that ends at [shown] with [speed] (in song widths a second) leaves the song showing. */
@@ -113,12 +120,12 @@ internal fun SongLayout(
     if (wide) {
         val pane = songs.first().measure(Constraints(maxWidth = width, minHeight = height, maxHeight = height))
         reveal.travel = pane.width.toFloat()
-        val places = songPlaces(width.toFloat(), pane.width.toFloat(), listWidth().toPx(), share, tunnel())
+        val places = songPlaces(width.toFloat(), pane.width.toFloat(), listWidth().toPx(), ListGap.toPx(), share, tunnel())
         val stage = stages.first().measure(Constraints.fixed(places.stageWidth.roundToInt().coerceAtLeast(0), height))
         layout(width, height) {
             stage.place(places.stageLeft.roundToInt(), 0)
             // Over the lyrics: words that fly past must not cover the song.
-            if (share > 0) pane.placeWithLayer(0, 0, zIndex = 1f) { translationX = places.songLeft; alpha = share }
+            if (share > 0) pane.placeWithLayer(0, 0, zIndex = 1f) { translationX = places.songLeft; fade(share) }
         }
     } else {
         val room = Constraints(minWidth = width, maxWidth = width, maxHeight = height)
@@ -131,11 +138,17 @@ internal fun SongLayout(
         layout(width, height) {
             stage.place(0, top)
             if (share > 0) {
-                header.placeWithLayer(0, 0, zIndex = 1f) { translationX = -width * (1 - share); alpha = share }
-                footer?.placeWithLayer(0, height - bottom, zIndex = 1f) { translationX = -width * (1 - share); alpha = share }
+                header.placeWithLayer(0, 0, zIndex = 1f) { translationX = -width * (1 - share); fade(share) }
+                footer?.placeWithLayer(0, height - bottom, zIndex = 1f) { translationX = -width * (1 - share); fade(share) }
             }
         }
     }
+}
+
+/** Without a buffer of its own, which would cut off the light around the cover at the edges of the song's place. */
+private fun GraphicsLayerScope.fade(share: Float) {
+    alpha = share
+    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 /** [insets] and [top] more, shrinking to nothing with [share]. */

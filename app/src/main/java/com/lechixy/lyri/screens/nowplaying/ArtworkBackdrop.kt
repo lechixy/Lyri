@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.get
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelBackground
@@ -43,7 +44,7 @@ private fun Bitmap.fingerprint(): Int {
     // The pixels of a hardware bitmap can only be read from a copy.
     val readable = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
     var hash = 31 * width + height
-    for (y in 0 until GRID) for (x in 0 until GRID) hash = 31 * hash + readable.getPixel((2 * x + 1) * width / (2 * GRID), (2 * y + 1) * height / (2 * GRID))
+    for (y in 0 until GRID) for (x in 0 until GRID) hash = 31 * hash + readable[(2 * x + 1) * width / (2 * GRID), (2 * y + 1) * height / (2 * GRID)]
     return hash
 }
 
@@ -66,6 +67,7 @@ internal class BackdropState(
     val dark: Boolean,
     val motion: Boolean,
     val paused: Boolean,
+    val edge: EdgeLightState,
     val starSpeed: () -> Double,
 )
 
@@ -91,6 +93,7 @@ internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: 
                 scaleY = scaleX
             },
         )
+        EdgeLightLayer(state.edge, state.album ?: DefaultAlbumColors, !state.paused, state.motion, state.dark, Modifier.fillMaxSize())
     }
 }
 

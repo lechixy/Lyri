@@ -178,4 +178,21 @@ class TunnelLyricsTest {
         run(50)
         assertEquals("stars false", calls.last())
     }
+
+    /** Opening and closing the tunnel moves no button that stays, on any frame, and the tunnel's own is the last. */
+    @Test fun theButtonsKeepTheirPlaces() {
+        show()
+        fun left(id: Int) = compose.onNodeWithContentDescription(context.getString(id)).fetchSemanticsNode().boundsInRoot.left
+        // The row grows at its start, so places are told from its end, where the top bar holds it.
+        fun gap() = left(R.string.tunnel_view) - left(R.string.song_info)
+        val gap = gap()
+        for (tunnel in listOf(false, true)) {
+            settings = LyriSettings(tunnel = tunnel)
+            repeat(40) {
+                run(16)
+                assertEquals("frame $it, tunnel $tunnel", gap, gap(), 1f)
+            }
+            if (!tunnel) assertTrue(left(R.string.star_sync) < left(R.string.tunnel_view))
+        }
+    }
 }

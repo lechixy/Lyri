@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -19,7 +21,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /** For tests that write more than once, which the file on disk does not always allow on Windows. */
-private class MemoryStore : DataStore<Preferences> {
+internal class MemoryStore : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences) = transform(data.value).also { data.value = it }
 }
@@ -78,6 +80,22 @@ class SettingsRepositoryTest {
         assertEquals(SongIntro.Card, saved.songIntro)
     }
 
+    @Test fun textSizeRoundTrips() = runTest {
+        val repo = repository()
+        repo.update { it.copy(textSize = LyricTextSize.ExtraLarge) }
+        assertEquals(LyricTextSize.ExtraLarge, repo.settings.first().textSize)
+    }
+
+    @Test fun edgeLightRoundTrips() = runTest {
+        val repo = repository()
+        repo.update { it.copy(edgeLight = EdgeLight.Wave, edgeLightColor = EdgeLightColor.White) }
+        assertEquals(EdgeLight.Wave, repo.settings.first().edgeLight)
+        assertEquals(EdgeLightColor.White, repo.settings.first().edgeLightColor)
+        // A name that is no style is refused.
+        repo.set(SettingsKeys.EDGE_LIGHT, "Unknown")
+        assertEquals(EdgeLight.Wave, repo.settings.first().edgeLight)
+    }
+
     /** The setting components write single keys; the rest of the app reads them together. */
     @Test fun aSingleSettingShowsInTheWhole() = runTest {
         val repo = repository()
@@ -94,8 +112,36 @@ class SettingsRepositoryTest {
         assertEquals(defaults.particles, repo.get(SettingsKeys.PARTICLES).first())
         assertEquals(defaults.starSync, repo.get(SettingsKeys.STAR_SYNC).first())
         assertEquals(defaults.songIntro.name, repo.get(SettingsKeys.SONG_INTRO).first())
+        assertEquals(defaults.textSize.name, repo.get(SettingsKeys.TEXT_SIZE).first())
+        assertEquals(defaults.edgeLight.name, repo.get(SettingsKeys.EDGE_LIGHT).first())
+        assertEquals(defaults.edgeLightColor.name, repo.get(SettingsKeys.EDGE_LIGHT_COLOR).first())
         assertEquals(defaults.tunnelBackdrop.name, repo.get(SettingsKeys.TUNNEL_BACKDROP).first())
         assertEquals(true, repo.get(SettingsKeys.TUNNEL.copy(defaultValue = true)).first())
+    }
+
+    /** What nobody chose stays open, so a later version may still decide it. */
+    @Test fun anUpdateLeavesTheRestUnset() = runTest {
+        val store = MemoryStore()
+        SettingsRepository(store).update { it.copy(particles = false) }
+        assertEquals(setOf(SettingsKeys.PARTICLES.key), store.data.value.asMap().keys)
+    }
+
+    @Test fun settingsThatCannotBeReadCountAsUnset() = runTest {
+        val broken = object : DataStore<Preferences> {
+            override val data = flow<Preferences> { throw IOException("disk") }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences) = throw IOException("disk")
+        }
+        assertEquals(LyriSettings(), SettingsRepository(broken).settings.first())
+        assertEquals(70, SettingsRepository(broken).get(SettingsKeys.OVERLAY_OPACITY).first())
+    }
+
+    @Test fun nonsenseIsNotStored() = runTest {
+        val store = MemoryStore()
+        SettingsRepository(store).run {
+            set(SettingsKeys.THEME_MODE, "Pink")
+            set(SettingsKeys.OVERLAY_OPACITY, 101)
+        }
+        assertTrue(store.data.value.asMap().isEmpty())
     }
 
     @Test fun resetGoesBackToTheDefault() = runTest {

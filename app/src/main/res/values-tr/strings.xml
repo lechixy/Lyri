@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="nav_now_playing">Şimdi Çalıyor</string>
     <string name="nav_library">Kütüphane</string>
     <string name="nav_settings">Ayarlar</string>
@@ -55,6 +55,7 @@
     <string name="lyrics_timing_earlier">Sözleri daha erken göster</string>
     <string name="lyrics_timing_is_later">Daha geç</string>
     <string name="lyrics_timing_is_earlier">Daha erken</string>
+    <string name="lyrics_timing_in_step">Şarkıyla aynı anda</string>
     <string name="lyrics_timing_reset">Söz zamanını sıfırla</string>
     <string name="lyrics_timing_done">Bitti</string>
     <string name="lyrics_search">Başka söz seç</string>
@@ -62,6 +63,8 @@
     <string name="lyrics_search_empty">Bir şey bulunamadı. Daha az kelimeyle dene.</string>
     <string name="lyrics_search_failed">Arama yapılamadı. Bağlantını kontrol et.</string>
     <string name="lyrics_search_chosen">Seçili</string>
+    <string name="lyrics_search_silent">%1$s şu an yanıt vermedi.</string>
+    <string name="lyrics_search_load_failed">Bu sözler yüklenemedi. Tekrar denemek için dokun.</string>
     <string name="lyrics_search_automatic">Otomatik sözleri kullan</string>
     <string name="lyrics_follow">Sözleri takip et</string>
     <string name="lyrics_replay_effect">%1$s için söz efektini tekrar oynat</string>
@@ -79,7 +82,7 @@
     <string name="tunnel_backdrop_tint">Albüm renkleri</string>
     <string name="tunnel_backdrop_amoled">AMOLED siyah</string>
     <string name="star_sync">Yıldızları sözlere eşle</string>
-    <string name="settings_tunnel_summary">Sözler kelime kelime sana doğru uçar. Sen seçene kadar Lyri, cihazın akıcı çalıştırabildiği yerde açar.</string>
+    <string name="settings_tunnel_summary" tools:ignore="Typos">Sözler kelime kelime sana doğru uçar. Sen seçene kadar Lyri, cihazın akıcı çalıştırabildiği yerde açar.</string>
     <string name="settings_tunnel_backdrop">Tünel arka planı</string>
     <string name="settings_star_sync_summary">Sözlerin arkasındaki yıldızlar kelimelerin hızında hareket eder.</string>
     <string name="settings_song_intro">Şarkı değişince</string>
@@ -87,10 +90,26 @@
     <string name="song_intro_automatic">Otomatik</string>
     <string name="song_intro_details">Bilgiler ve kontroller</string>
     <string name="song_intro_card">Küçük kart</string>
-    <string name="state_on">Açık</string>
-    <string name="state_off">Kapalı</string>
+    <string name="settings_edge_light">Kenar ışığı</string>
+    <string name="settings_edge_light_summary">Ekranın kenarlarında kelimelerle birlikte parlayan ışık.</string>
+    <string name="settings_edge_light_style">Tarz</string>
+    <string name="settings_edge_light_color">Renk</string>
+    <string name="edge_light_blurred">Bulanık</string>
+    <string name="edge_light_stripe">Şerit</string>
+    <string name="edge_light_wave">Dalga</string>
+    <string name="edge_light_album">Albüm renkleri</string>
+    <string name="edge_light_white">Beyaz</string>
+    <string name="settings_text_size">Yazı boyutu</string>
+    <string name="settings_text_size_summary">Liste, tünel ve yüzen sözler için.</string>
+    <string name="text_size_small">Küçük</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Büyük</string>
+    <string name="text_size_extra_large">Çok büyük</string>
+    <string name="tile_overlay">Yüzen sözler</string>
+    <string name="option_on">Açık</string>
+    <string name="option_off">Kapalı</string>
     <string name="settings_general">Genel</string>
-    <string name="settings_general_summary">Dil ve bildirim erişimi</string>
+    <string name="settings_general_summary">Dil, bildirim erişimi ve yedekleme</string>
     <string name="settings_group_language">Dil</string>
     <string name="settings_app_language">Uygulama dili</string>
     <string name="settings_group_credits">Teşekkürler</string>
@@ -256,7 +275,7 @@
     <string name="settings_tour">Tanıtımı tekrar göster</string>
     <string name="settings_tour_summary">Lyri\'nin ne yaptığını ve neye ihtiyaç duyduğunu kısaca gezdirir</string>
     <string name="welcome_title">Selam, ben Lyri</string>
-    <string name="welcome_body">Dinlediğin şarkının sözleri burada kelime kelime canlanır. Kurulum bir dakika bile sürmez.</string>
+    <string name="welcome_body" tools:ignore="Typos">Dinlediğin şarkının sözleri burada kelime kelime canlanır. Kurulum bir dakika bile sürmez.</string>
     <string name="welcome_word_love">aşk</string>
     <string name="welcome_word_dance">dans</string>
     <string name="welcome_word_dream">hayal</string>
@@ -308,7 +327,7 @@
     <string name="lyrics_shared_by">Paylaşan</string>
     <string name="settings_lyrics_providers">Söz kaynakları</string>
     <string name="settings_lyrics_providers_summary">Sözler buralarda aranır. Hangisinin öncelikli olacağını sürükleyerek değiştir.</string>
-    <string name="settings_words_first">Önce kelime kelime olanlar</string>
+    <string name="settings_words_first" tools:ignore="Typos">Önce kelime kelime olanlar</string>
     <string name="settings_words_first_summary">Kelime kelime zamanlanmış sözler, alttaki bir kaynaktan gelse bile öne geçer.</string>
     <string name="settings_reorder">%1$s kaynağını taşı</string>
     <string name="settings_move_up">Yukarı taşı</string>
@@ -325,4 +344,31 @@
     <string name="script_greek">Yunanca</string>
     <string name="script_arabic">Arapça</string>
     <string name="script_other">Diğer alfabeler</string>
+    <string name="settings_group_backup">Yedekleme ve geri yükleme</string>
+    <string name="settings_backup_import">Ayarları içe aktar</string>
+    <string name="settings_backup_import_description">Ayarlarını, kütüphaneni ve şarkılara özel seçimlerini bir yedekten geri yükler</string>
+    <string name="settings_backup_export">Ayarları dışa aktar</string>
+    <string name="settings_backup_export_description">Hepsinin ayrı bir kopyasını kaydeder</string>
+    <string name="settings_backup_location">Otomatik yedek konumu</string>
+    <string name="settings_backup_location_message">Lyri; ayarların, kütüphanen ve şarkılara özel seçimlerin değiştikçe %1$s dosyasını günceller.</string>
+    <string name="settings_backup_location_custom_summary">Özel konum seçili</string>
+    <string name="settings_backup_location_choose">Konum seç</string>
+    <string name="settings_backup_location_default">Varsayılanı kullan</string>
+    <string name="settings_backup_location_saved">Otomatik yedek konumu kaydedildi</string>
+    <string name="settings_backup_location_failed">Otomatik yedek konumu değiştirilemedi</string>
+    <string name="settings_backup_restore_title">Eski ayarlarını geri yüklemek ister misin?</string>
+    <string name="settings_backup_restore_message">%1$s yedeği bulundu. Ayarlarını, kütüphaneni ve şarkılara özel seçimlerini geri yükleyebilirsin.</string>
+    <string name="settings_backup_find_message">Önceki kurulumdan bir yedeğin varsa %1$s dosyasını seç.</string>
+    <string name="settings_backup_choose_file">Yedek dosyasını seç</string>
+    <string name="settings_backup_restore">Geri yükle</string>
+    <string name="settings_backup_skip">Atla</string>
+    <string name="settings_backup_imported">Ayarlar içe aktarıldı</string>
+    <string name="settings_backup_exported">Ayar yedeği kaydedildi</string>
+    <string name="settings_backup_import_failed">Ayarlar içe aktarılamadı. Yedek dosyasını kontrol edip tekrar dene</string>
+    <string name="settings_backup_export_failed">Ayar yedeği kaydedilemedi</string>
+    <string name="settings_backup_unsupported_version">Bu yedeğin sürümü desteklenmiyor</string>
+    <string name="settings_backup_restore_choice_failed">Seçimin kaydedilemedi, tekrar dene</string>
+    <string name="welcome_backup_title">Daha önce tanıştık mı?</string>
+    <string name="welcome_backup_body">Bir Lyri yedeğin varsa ayarlarını ve kütüphaneni geri getir. Yoksa devam et.</string>
+    <string name="welcome_backup_found_body">Geçen seferden bir yedek buldum. Ayarların ve kütüphanen bıraktığın gibi geri gelebilir.</string>
 </resources>

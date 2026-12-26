@@ -6,12 +6,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongLayoutTest {
-    private fun places(shown: Float = 1f, tunnel: Float = 0f, listWidth: Float = 600f) = songPlaces(1_600f, 400f, listWidth, shown, tunnel)
+    private fun places(shown: Float = 1f, tunnel: Float = 0f, listWidth: Float = 600f, gap: Float = 0f) = songPlaces(1_600f, 400f, listWidth, gap, shown, tunnel)
 
     /** Beside a list, the song and the lines stand in the middle together: as much room on the left as on the right. */
     @Test fun songAndListAreCentred() {
         assertEquals(SongPlaces(300f, 700f, 1_200f), places())
         assertEquals(1_600f - (700f + 600f), places().songLeft, 0f)
+    }
+
+    /** The gap stands between the song and the list, which stay in the middle; the tunnel has none. */
+    @Test fun gapPartsSongAndList() {
+        assertEquals(SongPlaces(280f, 720f, 1_160f), places(gap = 40f))
+        assertEquals(places(tunnel = 1f), places(tunnel = 1f, gap = 40f))
+        assertEquals(places(shown = 0f).stageLeft, places(shown = 0f, gap = 40f).stageLeft, 0f)
     }
 
     /** The tunnel keeps the song at the edge and takes the rest. */

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lyri</string>
+    <string name="app_name" translatable="false">Lyri</string>
     <string name="app_name_debug" translatable="false">Lyri Test</string>
     <string name="nav_now_playing">Now Playing</string>
     <string name="nav_library">Library</string>
@@ -57,6 +57,7 @@
     <string name="lyrics_timing_earlier">Show lyrics earlier</string>
     <string name="lyrics_timing_is_later">Later</string>
     <string name="lyrics_timing_is_earlier">Earlier</string>
+    <string name="lyrics_timing_in_step">In step with the song</string>
     <string name="lyrics_timing_reset">Reset lyrics timing</string>
     <string name="lyrics_timing_done">Done</string>
     <string name="lyrics_search">Choose other lyrics</string>
@@ -64,6 +65,8 @@
     <string name="lyrics_search_empty">Nothing found. Try fewer words.</string>
     <string name="lyrics_search_failed">Couldn\'t search. Check your connection.</string>
     <string name="lyrics_search_chosen">Chosen</string>
+    <string name="lyrics_search_silent">No answer from %1$s for now.</string>
+    <string name="lyrics_search_load_failed">Couldn\'t load these lyrics. Tap to try again.</string>
     <string name="lyrics_search_automatic">Use automatic lyrics</string>
     <string name="lyrics_follow">Follow lyrics</string>
     <string name="lyrics_replay_effect">Replay lyric effect for %1$s</string>
@@ -89,10 +92,26 @@
     <string name="song_intro_automatic">Automatic</string>
     <string name="song_intro_details">Details and controls</string>
     <string name="song_intro_card">Small card</string>
-    <string name="state_on">On</string>
-    <string name="state_off">Off</string>
+    <string name="settings_edge_light">Edge light</string>
+    <string name="settings_edge_light_summary">Light at the edges of the screen that swells with the words.</string>
+    <string name="settings_edge_light_style">Style</string>
+    <string name="settings_edge_light_color">Colour</string>
+    <string name="edge_light_blurred">Blurred</string>
+    <string name="edge_light_stripe">Stripe</string>
+    <string name="edge_light_wave">Wave</string>
+    <string name="edge_light_album">Album colours</string>
+    <string name="edge_light_white">White</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_size_summary">For the list, the tunnel and the floating lyrics.</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_extra_large">Extra large</string>
+    <string name="tile_overlay">Floating lyrics</string>
+    <string name="option_on">On</string>
+    <string name="option_off">Off</string>
     <string name="settings_general">General</string>
-    <string name="settings_general_summary">Language and notification access</string>
+    <string name="settings_general_summary">Language, notification access and backup</string>
     <string name="settings_group_language">Language</string>
     <string name="settings_app_language">App language</string>
     <string name="settings_group_credits">Thanks to</string>
@@ -333,4 +352,31 @@
     <string name="script_greek">Greek</string>
     <string name="script_arabic">Arabic</string>
     <string name="script_other">Other scripts</string>
+    <string name="settings_group_backup">Backup and restore</string>
+    <string name="settings_backup_import">Import settings</string>
+    <string name="settings_backup_import_description">Brings back your settings, your library and what you set for songs from a backup file</string>
+    <string name="settings_backup_export">Export settings</string>
+    <string name="settings_backup_export_description">Saves a separate copy of all of it</string>
+    <string name="settings_backup_location">Automatic backup location</string>
+    <string name="settings_backup_location_message">Lyri updates %1$s whenever your settings, your library or what you set for songs change.</string>
+    <string name="settings_backup_location_custom_summary">Custom location selected</string>
+    <string name="settings_backup_location_choose">Choose location</string>
+    <string name="settings_backup_location_default">Use default</string>
+    <string name="settings_backup_location_saved">Automatic backup location saved</string>
+    <string name="settings_backup_location_failed">Couldn\'t change the automatic backup location</string>
+    <string name="settings_backup_restore_title">Restore your previous settings?</string>
+    <string name="settings_backup_restore_message">Found the backup at %1$s. Restoring it brings back your settings, your library and what you set for songs.</string>
+    <string name="settings_backup_find_message">If you have a backup from a previous install, select %1$s.</string>
+    <string name="settings_backup_choose_file">Choose backup file</string>
+    <string name="settings_backup_restore">Restore</string>
+    <string name="settings_backup_skip">Skip</string>
+    <string name="settings_backup_imported">Settings imported</string>
+    <string name="settings_backup_exported">Settings backup saved</string>
+    <string name="settings_backup_import_failed">Couldn\'t import the settings. Check the backup file and try again</string>
+    <string name="settings_backup_export_failed">Couldn\'t save the settings backup</string>
+    <string name="settings_backup_unsupported_version">This backup\'s version isn\'t supported</string>
+    <string name="settings_backup_restore_choice_failed">Couldn\'t save your choice, try again</string>
+    <string name="welcome_backup_title">Been here before?</string>
+    <string name="welcome_backup_body">If you have a Lyri backup, bring back your settings and your library. If not, just go on.</string>
+    <string name="welcome_backup_found_body">I found a backup from last time. Your settings and your library can come back as you left them.</string>
 </resources>

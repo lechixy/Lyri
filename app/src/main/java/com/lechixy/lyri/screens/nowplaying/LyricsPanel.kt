@@ -1,11 +1,21 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.Stable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import com.lechixy.lyri.data.playback.PlaybackCommand
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
 import com.lechixy.lyri.components.BarButton
+import com.lechixy.lyri.components.BarButtonSize
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
 import android.app.ActivityManager
 import android.content.Context
@@ -72,7 +82,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.R
+import androidx.compose.material3.LocalTextStyle
 import com.lechixy.lyri.data.lyrics.LyricRow
+import com.lechixy.lyri.data.lyrics.LyricsTiming
+import com.lechixy.lyri.data.lyrics.timing
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.screens.nowplaying.motion.SymbolPainter
@@ -88,7 +101,7 @@ import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelLyrics
 import kotlinx.coroutines.delay
 
 /** How long the notice about the lyrics' timing stays after they load. */
-private const val NOTICE_MS = 3_800
+private const val NOTICE_MS = 3_800L
 
 /** What the controls of the page change. */
 class LyricsActions(
@@ -150,7 +163,9 @@ fun TimedLyrics(
 ) {
     val lines = remember(lyrics.rows) { lyrics.rows.filterIsInstance<LyricRow.Line>() }
     val description = stringResource(R.string.tunnel_description) + "\n" + remember(lines) { lines.joinToString("\n") { it.line.text } }
-    Box(modifier) {
+    val timing = remember(lines) { lines.map { it.line }.timing }
+    val touches = remember { LyricsTouches() }
+    Box(modifier.then(touches.modifier)) {
         Crossfade(tunnel && lyrics.tunnel.isNotEmpty(), animationSpec = tween(420), label = "view") { flying ->
             if (flying) Box {
                 TunnelLyrics(
@@ -160,18 +175,13 @@ fun TimedLyrics(
                 // The last words have flown past by then.
                 val position by rememberUpdatedState(positionProvider)
                 val over by remember(lyrics.tunnel) { derivedStateOf { position() > lyrics.tunnel.maxOf { it.endMs } + CREDITS_AFTER_MS } }
-                if (over) LyricsCredits(lyrics.writers, lyrics.origin, accent, motion, Modifier.align(Alignment.Center).padding(24.dp))
+                if (over) LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.align(Alignment.Center).padding(24.dp))
             } else LyricsList(
                 lyrics.rows, positionProvider, Modifier.fillMaxSize(), lyrics.themes, accent, motion, settings.particles, listWidth, onSeek, lyrics.romanized,
-            ) { LyricsCredits(lyrics.writers, lyrics.origin, accent, motion, Modifier.padding(top = 40.dp)) }
-        }
-        val mode = when {
-            lines.all { it.line.words != null } -> R.string.lyrics_mode_word
-            lines.any { it.line.words != null } -> R.string.lyrics_mode_mixed
-            else -> R.string.lyrics_mode_line
+            ) { LyricsCredits(lyrics.writers, lyrics.origin, timing, accent, motion, Modifier.padding(top = 40.dp)) }
         }
         Box(if (tunnel || !listWidth.isSpecified) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight()) {
-            ModeNotice(stringResource(mode), motion, Modifier.align(Alignment.BottomCenter))
+            ModeNotice(timing, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -189,38 +199,57 @@ class LyricsControlsState(
     val onFullscreen: (Boolean) -> Unit,
 )
 
-/** The buttons in the top bar that change how the lyrics are shown. */
+/**
+ * The buttons in the top bar that change how the lyrics are shown. Each keeps its place whatever the view, so none moves
+ * under the finger: the tunnel's switch is always last, beside it is what the open view offers, and full screen, which only
+ * the tunnel has, comes and goes at the free end.
+ */
 @Composable
-fun RowScope.LyricsControls(state: LyricsControlsState) {
+fun LyricsControls(state: LyricsControlsState) {
     val settings = state.settings
-    val shown = if (state.tunnel) listOf(true, true, true, false, !state.fullscreen) else listOf(false, false, state.timed, state.timed, true)
-    val enter = fadeIn(tween(220)) + expandHorizontally(tween(260))
-    val exit = fadeOut(tween(160)) + shrinkHorizontally(tween(260))
-    AnimatedVisibility(shown[4], enter = enter, exit = exit) {
-        BarButton(R.drawable.ic_song_info, stringResource(R.string.song_info), { state.actions.onSongInfo(!settings.songInfo) }, settings.songInfo, state.accent)
-    }
-    AnimatedVisibility(shown[0], enter = enter, exit = exit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FadingButton(state.tunnel) {
+            BarButton(
+                if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                stringResource(if (state.fullscreen) R.string.tunnel_fullscreen_exit else R.string.tunnel_fullscreen),
+                { state.onFullscreen(!state.fullscreen) }, state.fullscreen, state.accent,
+            )
+        }
+        Spacer(Modifier.width(BarGap))
+        // In full screen there are no details to show, but the button keeps its place.
         BarButton(
-            if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-            stringResource(if (state.fullscreen) R.string.tunnel_fullscreen_exit else R.string.tunnel_fullscreen),
-            { state.onFullscreen(!state.fullscreen) }, state.fullscreen, state.accent,
+            R.drawable.ic_song_info, stringResource(R.string.song_info), { state.actions.onSongInfo(!settings.songInfo) }, settings.songInfo, state.accent,
+            enabled = !state.fullscreen,
         )
-    }
-    AnimatedVisibility(shown[1], enter = enter, exit = exit) {
-        val backdrop = settings.tunnelBackdrop
-        val next = TunnelBackdrop.entries[(backdrop.ordinal + 1) % TunnelBackdrop.entries.size]
-        BarButton(
-            backdrop.icon, stringResource(R.string.tunnel_backdrop, stringResource(backdrop.label), stringResource(next.label)),
-            { state.actions.onBackdrop(next) }, null, state.accent,
-        )
-    }
-    AnimatedVisibility(shown[2], enter = enter, exit = exit) {
-        BarButton(R.drawable.ic_tunnel, stringResource(R.string.tunnel_view), { state.actions.onTunnel(!state.tunnel) }, state.tunnel, state.accent)
-    }
-    AnimatedVisibility(shown[3], enter = enter, exit = exit) {
-        BarButton(R.drawable.ic_star_sync, stringResource(R.string.star_sync), { state.actions.onStarSync(!settings.starSync) }, settings.starSync, state.accent)
+        // Lyrics with only one view have neither of these.
+        AnimatedVisibility(
+            state.timed || state.tunnel,
+            enter = fadeIn(tween(BAR_FADE_MS)) + expandHorizontally(tween(260)), exit = fadeOut(tween(BAR_FADE_MS)) + shrinkHorizontally(tween(260)),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Crossfade(state.tunnel, Modifier.padding(start = BarGap).size(BarButtonSize), tween(BAR_FADE_MS), label = "view's button") { tunnel ->
+                    if (tunnel) {
+                        val backdrop = settings.tunnelBackdrop
+                        val next = TunnelBackdrop.entries[(backdrop.ordinal + 1) % TunnelBackdrop.entries.size]
+                        BarButton(
+                            backdrop.icon, stringResource(R.string.tunnel_backdrop, stringResource(backdrop.label), stringResource(next.label)),
+                            { state.actions.onBackdrop(next) }, null, state.accent,
+                        )
+                    } else BarButton(R.drawable.ic_star_sync, stringResource(R.string.star_sync), { state.actions.onStarSync(!settings.starSync) }, settings.starSync, state.accent)
+                }
+                Spacer(Modifier.width(BarGap))
+                BarButton(R.drawable.ic_tunnel, stringResource(R.string.tunnel_view), { state.actions.onTunnel(!state.tunnel) }, state.tunnel, state.accent)
+            }
+        }
     }
 }
+
+@Composable
+private fun FadingButton(shown: Boolean, button: @Composable () -> Unit) =
+    AnimatedVisibility(shown, enter = fadeIn(tween(BAR_FADE_MS)), exit = fadeOut(tween(BAR_FADE_MS))) { button() }
+
+private const val BAR_FADE_MS = 220
+private val BarGap = 8.dp
 
 val TunnelBackdrop.label: Int get() = when (this) {
     TunnelBackdrop.Album -> R.string.tunnel_backdrop_album
@@ -234,29 +263,51 @@ private val TunnelBackdrop.icon: Int get() = when (this) {
     TunnelBackdrop.Amoled -> R.drawable.ic_backdrop_amoled
 }
 
-/** Says for a few seconds how the lyrics are timed. */
+/** Counts the touches of the lyrics, without taking them. */
+@Stable
+internal class LyricsTouches {
+    /** One more as a finger comes and as the last one goes. */
+    var count by mutableIntStateOf(0); private set
+    var held = false; private set
+
+    val modifier = Modifier.pointerInput(this) {
+        awaitPointerEventScope {
+            while (true) {
+                val down = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+                if (down != held) {
+                    held = down
+                    count++
+                }
+            }
+        }
+    }
+}
+
+/** Says how the lyrics are timed: for a few seconds once they are there, and again whenever they are touched or scrolled. */
 @Composable
-fun ModeNotice(label: String, motion: Boolean, modifier: Modifier = Modifier) {
-    var shown by remember(label) { mutableStateOf(true) }
-    val time = remember(label) { Animatable(0f) }
-    LaunchedEffect(label) {
-        if (motion) time.animateTo(1f, tween(NOTICE_MS, easing = LinearEasing)) else delay(NOTICE_MS.toLong())
+internal fun ModeNotice(timing: LyricsTiming, motion: Boolean, accent: Color, touches: LyricsTouches, modifier: Modifier = Modifier) {
+    var shown by remember(timing) { mutableStateOf(false) }
+    LaunchedEffect(timing, touches.count) {
+        shown = true
+        if (touches.held) return@LaunchedEffect
+        delay(NOTICE_MS)
         shown = false
     }
-    if (!shown) return
-    Text(
-        label,
-        modifier.padding(bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }
-            .graphicsLayer {
-                val t = time.value
-                alpha = if (!motion) 1f else if (t < 0.07f) t / 0.07f else if (t < 0.91f) 1f else (1 - t) / 0.09f
-                translationY = if (motion) 3.2.dp.toPx() * (1 - (t / 0.07f).coerceAtMost(1f)) else 0f
-            }
-            .border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(16.dp))
-            .background(Color(0xF2151925), RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.4.dp, vertical = 4.8.dp),
-        color = Color(0xFFE4E9F5), fontSize = 12.sp, fontWeight = FontWeight.W600, lineHeight = 15.sp,
-    )
+    val shape = RoundedCornerShape(18.dp)
+    AnimatedVisibility(
+        shown, modifier,
+        enter = fadeIn(tween(240)) + if (motion) slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it / 2 } + scaleIn(tween(320, easing = FastOutSlowInEasing), 0.9f) else EnterTransition.None,
+        exit = fadeOut(tween(320)) + if (motion) slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it / 3 } else ExitTransition.None,
+        label = "how the lyrics are timed",
+    ) {
+        TimingLabel(
+            timing, tinted(accent), LocalTextStyle.current.copy(fontSize = 13.sp, fontWeight = FontWeight.W600, lineHeight = 16.sp),
+            Modifier.padding(bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }
+                .border(1.dp, accent.copy(alpha = 0.28f), shape).background(mixOklab(Night, accent, 0.2f).copy(alpha = 0.94f), shape)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            size = 18.dp,
+        )
+    }
 }
 
 /** Shining bars in place of lyrics that are still loading. */
@@ -308,7 +359,8 @@ fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, par
         while (SystemClock.uptimeMillis() - started < PREVIEW_MS) withFrameNanos { tick++ }
         preview = null
     }
-    Box(modifier) {
+    val touches = remember { LyricsTouches() }
+    Box(modifier.then(touches.modifier)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 56.dp)) {
             pieces.forEachIndexed { index, piece ->
                 val palettes = remember(piece, content) { piece.cues.map { lyrics.themes[it.theme]?.palette()?.readableOn(content) } }
@@ -323,9 +375,9 @@ fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, par
                 ) { preview = Triple(index, it, SystemClock.uptimeMillis()) }
                 Romanized(piece.text, lyrics.romanized, type, Modifier.fillMaxWidth().padding(bottom = 10.dp))
             }
-            LyricsCredits(lyrics.writers, lyrics.origin, accent, motion, Modifier.padding(top = 40.dp))
+            LyricsCredits(lyrics.writers, lyrics.origin, LyricsTiming.Plain, accent, motion, Modifier.padding(top = 40.dp))
         }
-        ModeNotice(stringResource(R.string.lyrics_mode_plain), motion, Modifier.align(Alignment.BottomCenter))
+        ModeNotice(LyricsTiming.Plain, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
     }
 }
 

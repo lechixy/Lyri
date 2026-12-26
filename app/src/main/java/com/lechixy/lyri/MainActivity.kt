@@ -8,7 +8,6 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -33,8 +32,10 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -57,12 +58,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.lechixy.lyri.data.settings.LocalSettingsRepository
+import com.lechixy.lyri.data.settings.SettingsBackupManager
 import com.lechixy.lyri.data.settings.SettingsKeys
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.data.settings.ThemeMode
 import com.lechixy.lyri.screens.settings.ReleaseViewModel
+import com.lechixy.lyri.screens.settings.SettingsBackupHost
 import com.lechixy.lyri.screens.settings.SettingsScreen
 import com.lechixy.lyri.screens.settings.SettingsViewModel
+import com.lechixy.lyri.screens.welcome.TourOverApp
 import com.lechixy.lyri.screens.welcome.WelcomeScreen
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -92,6 +96,7 @@ import androidx.navigation.compose.rememberNavController
 import com.lechixy.lyri.screens.library.LibraryScreen
 import com.lechixy.lyri.screens.nowplaying.LocalInPip
 import com.lechixy.lyri.screens.nowplaying.NowPlayingScreen
+import com.lechixy.lyri.screens.nowplaying.tinted
 import com.lechixy.lyri.screens.nowplaying.NowPlayingSession
 import com.lechixy.lyri.screens.nowplaying.PictureInPicture
 import com.lechixy.lyri.screens.nowplaying.PictureInPictureEffect
@@ -99,6 +104,8 @@ import com.lechixy.lyri.screens.nowplaying.PipLyrics
 import com.lechixy.lyri.service.LyricsOnScreen
 import com.lechixy.lyri.service.LyricsOverlayService
 import com.lechixy.lyri.theme.LyriTheme
+import com.lechixy.lyri.util.LanguageUtils
+import kotlinx.coroutines.flow.first
 import com.lechixy.lyri.components.LyriTopBar
 import com.lechixy.lyri.components.ReleaseDialog
 import dagger.hilt.android.AndroidEntryPoint
@@ -120,6 +127,7 @@ private enum class Destination(val route: LyriRoute, @StringRes val label: Int, 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var settingsBackup: SettingsBackupManager
     private val settingsViewModel: SettingsViewModel by viewModels()
     @Inject lateinit var session: NowPlayingSession
     @Inject lateinit var lyricsOnScreen: LyricsOnScreen
@@ -157,6 +165,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         pip = PictureInPicture(this, session)
         lifecycleScope.launch {
+            // Each time the app opens: the language may have changed in the system's settings.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val language = LanguageUtils.getCurrentAppLanguage(this@MainActivity)
+                if (settingsRepository.get(SettingsKeys.APP_LANGUAGE).first() != language) settingsRepository.set(SettingsKeys.APP_LANGUAGE, language)
+            }
+        }
+        lifecycleScope.launch {
             // Each time the app opens: the overlay closes itself after a while without music.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 settingsRepository.get(SettingsKeys.OVERLAY).collect { if (it) LyricsOverlayService.start(this@MainActivity) }
@@ -175,11 +190,16 @@ class MainActivity : AppCompatActivity() {
                     val again by settingsViewModel.tourAgain.collectAsStateWithLifecycle()
                     // The app is where it was left when a repeated tour ends.
                     val pages = rememberSaveableStateHolder()
-                    Crossfade(!current.onboardingDone || again, animationSpec = tween(420), label = "welcome") { welcome ->
-                        if (welcome) {
-                            LightBarIcons(dark = true)
-                            WelcomeScreen(settingsViewModel)
-                        } else pages.SaveableStateProvider("app") { LyriApp(pip, lyricsOnScreen) }
+                    WindowBackground()
+                    SettingsBackupHost(settingsBackup, onTour = !current.onboardingDone) { restorePending ->
+                        TourOverApp(
+                            !current.onboardingDone || again,
+                            tour = {
+                                LightBarIcons(dark = true)
+                                WelcomeScreen(settingsViewModel)
+                            },
+                            app = { pages.SaveableStateProvider("app") { LyriApp(pip, lyricsOnScreen, restorePending) } },
+                        )
                     }
                 }
             }
@@ -191,7 +211,7 @@ class MainActivity : AppCompatActivity() {
 private const val BAR_STAYS_MS = 3_000L
 
 @Composable
-private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, playback: PlaybackViewModel = hiltViewModel(), releases: ReleaseViewModel = hiltViewModel()) {
+private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, restorePending: Boolean, playback: PlaybackViewModel = hiltViewModel(), releases: ReleaseViewModel = hiltViewModel()) {
     val playing by playback.playing.collectAsStateWithLifecycle()
     KeepScreenOn(playing)
     val navController = rememberNavController()
@@ -217,12 +237,13 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, playb
     LaunchedEffect(fullscreen) { if (fullscreen) navigation.hide() else navigation.show() }
 
     val releaseDialogs by releases.dialogs.collectAsStateWithLifecycle()
-    releaseDialogs.firstOrNull()?.let { ReleaseDialog(it, releases::dismiss) }
+    // One question at a time: what is new waits for the offer to restore a backup.
+    if (!restorePending) releaseDialogs.firstOrNull()?.let { ReleaseDialog(it, releases::dismiss) }
 
     CompositionLocalProvider(LocalLyriChrome provides chrome) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             Backdrop(chrome, onNowPlaying)
-            val item = if (dark) darkItemColors() else NavigationSuiteDefaults.itemColors()
+            val item = if (dark) darkItemColors(chrome.brand?.primary ?: Color.White) else NavigationSuiteDefaults.itemColors()
             NavigationSuiteScaffold(
                 state = navigation,
                 containerColor = Color.Transparent,
@@ -302,8 +323,14 @@ private fun rememberTouchedLately(watching: Boolean): State<Boolean> {
         onDispose { activity?.onTouch = null }
     }
     LaunchedEffect(watching, touches.intValue) {
+        if (!watching) {
+            // The tap that left full screen must not bring the bar back into the next one.
+            lately.value = false
+            touches.intValue = 0
+            return@LaunchedEffect
+        }
         // Someone exploring by touch cannot tap to reveal what they cannot find, so the bar stays for them.
-        lately.value = watching && (exploring || touches.intValue > 0)
+        lately.value = exploring || touches.intValue > 0
         if (exploring) return@LaunchedEffect
         delay(BAR_STAYS_MS)
         lately.value = false
@@ -324,6 +351,14 @@ private fun HideSystemBars(hidden: Boolean) {
     }
 }
 
+/** The window takes on the chosen theme, which may differ from the system's, wherever the pages leave it uncovered. */
+@Composable
+private fun WindowBackground() {
+    val window = LocalActivity.current?.window ?: return
+    val color = MaterialTheme.colorScheme.background.toArgb()
+    LaunchedEffect(window, color) { window.setBackgroundDrawable(color.toDrawable()) }
+}
+
 /** Light icons in the system's bars over a dark backdrop, whatever the theme. */
 @Composable
 private fun LightBarIcons(dark: Boolean) {
@@ -341,11 +376,12 @@ private fun LightBarIcons(dark: Boolean) {
 }
 
 @Composable
-private fun darkItemColors(): NavigationSuiteItemColors {
-    val quiet = Color.White.copy(alpha = 0.68f)
-    val mark = Color.White.copy(alpha = 0.18f)
+private fun darkItemColors(accent: Color): NavigationSuiteItemColors {
+    val open = tinted(accent)
+    val quiet = tinted(accent, 0.15f).copy(alpha = 0.68f)
+    val mark = accent.copy(alpha = 0.26f)
     return NavigationSuiteDefaults.itemColors(
-        navigationBarItemColors = NavigationBarItemDefaults.colors(Color.White, Color.White, mark, quiet, quiet),
-        navigationRailItemColors = NavigationRailItemDefaults.colors(Color.White, Color.White, mark, quiet, quiet),
+        navigationBarItemColors = NavigationBarItemDefaults.colors(open, open, mark, quiet, quiet),
+        navigationRailItemColors = NavigationRailItemDefaults.colors(open, open, mark, quiet, quiet),
     )
 }

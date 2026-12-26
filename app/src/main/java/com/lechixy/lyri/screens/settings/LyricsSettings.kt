@@ -40,6 +40,7 @@ import com.lechixy.lyri.components.settings.SettingSwitch
 import com.lechixy.lyri.components.settings.SettingsExpander
 import com.lechixy.lyri.data.lyrics.LyricsPreferences
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
+import com.lechixy.lyri.screens.nowplaying.icon
 import com.lechixy.lyri.data.romanize.WritingSystem
 import com.lechixy.lyri.data.settings.LocalSettingsRepository
 import com.lechixy.lyri.data.settings.SettingsKeys
@@ -131,6 +132,7 @@ internal fun LyricsProviderList(preferences: LyricsPreferences, onChange: (order
                     ) {
                         Box(Modifier.size(40.dp), Alignment.Center) { Icon(painterResource(R.drawable.ic_drag_handle), null, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text("${index + 1}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                        Icon(painterResource(id.icon), null, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
             )
