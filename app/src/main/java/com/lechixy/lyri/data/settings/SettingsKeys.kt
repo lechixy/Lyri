@@ -91,6 +91,9 @@ object SettingsKeys {
     val TUNNEL = SettingKey(booleanPreferencesKey("lyric_tunnel"), false, adaptive = true)
     val TUNNEL_SLOW = SettingKey(booleanPreferencesKey("lyric_tunnel_slow"), false, isExportable = false)
 
+    /** The packages of the music apps whose sound could not be recorded here. */
+    val SILENT_PLAYERS = SettingKey(stringSetPreferencesKey("silent_players"), emptySet(), isExportable = false)
+
     /** Whether leaving the app while a song plays keeps its lyrics in a small window. */
     val PIP = SettingKey(booleanPreferencesKey("pip"), true)
 
@@ -109,13 +112,15 @@ object SettingsKeys {
 
     /** The name of a [TunnelBackdrop]. */
     val TUNNEL_BACKDROP = SettingKey(stringPreferencesKey("lyric_tunnel_backdrop"), TunnelBackdrop.Album.name, validator = nameOf<TunnelBackdrop>())
+    /** The name of a [TunnelWords]. */
+    val TUNNEL_WORDS = SettingKey(stringPreferencesKey("lyric_tunnel_words"), TunnelWords.Flying.name, validator = nameOf<TunnelWords>())
 
     val ALL_KEYS: List<SettingKey<*>> by lazy {
         listOf(
             IS_FIRST_RUN, LAST_USED_VERSION, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TRANSLATE, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
-            OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP,
-            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE,
+            OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP, TUNNEL_WORDS,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS,
         )
     }
 }

@@ -39,6 +39,8 @@ import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricWord
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
+import com.lechixy.lyri.data.tunnel.lineUnits
 import com.lechixy.lyri.data.tunnel.tunnelUnits
 import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.LyricsActions
@@ -68,8 +70,9 @@ class TunnelLyricsTest {
         val emphasis = LyricEmphasis(ThemeCatalog.parseOrNull(context.assets.open("lyric-themes.json").bufferedReader().readText())!!)
         val rows = lines.map { emphasis.layered(LyricRow.Line(it, it.endMs)) }
         val units = emphasis.tunnelUnits(lines)
-        val themes = (rows.flatMap { it.cues }.map { it.theme } + units.mapNotNull { it.cue?.theme }).toSet()
-        return LyricsUiState.Timed(rows, themes.mapNotNull { id -> emphasis.style(id)?.let { id to it } }.toMap(), units)
+        val words = emphasis.lineUnits(lines)
+        val themes = (rows.flatMap { it.cues }.map { it.theme } + (units + words).mapNotNull { it.cue?.theme }).toSet()
+        return LyricsUiState.Timed(rows, themes.mapNotNull { id -> emphasis.style(id)?.let { id to it } }.toMap(), units, words)
     }
 
     /** A cover in two colours, bright enough to tell from the other backdrops. */
@@ -139,6 +142,27 @@ class TunnelLyricsTest {
             Thread.sleep(40)
             capture("tunnel-$at")
         }
+    }
+
+    /** Whole lines build up in the middle, and the view can change between the two while a song plays. */
+    @Test fun linesBuildUp() {
+        settings = LyriSettings(tunnel = true, tunnelWords = TunnelWords.Lines)
+        show()
+        fun bright(at: Long): Int {
+            position = at - 480
+            run(480)
+            Thread.sleep(40)
+            run(32)
+            return capture("lines-$at").count { r, g, b -> r > 200 && g > 200 && b > 200 }
+        }
+        val first = bright(2_700)
+        val whole = bright(4_850)
+        assertTrue("first word $first, whole line $whole", whole > first * 1.5)
+        for (at in listOf(5_900L, 7_600L, 8_300L, 10_600L, 12_500L)) bright(at)
+        settings = LyriSettings(tunnel = true, tunnelWords = TunnelWords.Flying)
+        bright(9_600)
+        settings = LyriSettings(tunnel = true, tunnelWords = TunnelWords.Lines)
+        bright(10_600)
     }
 
     @Test fun backdropsDiffer() {

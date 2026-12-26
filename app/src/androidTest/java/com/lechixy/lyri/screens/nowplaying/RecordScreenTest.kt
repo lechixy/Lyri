@@ -26,6 +26,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.unit.Density
@@ -103,12 +108,14 @@ class RecordScreenTest {
 
     private val asked = mutableListOf<PlaybackCommand>()
     private var song by mutableStateOf(song(7_000, 0f))
+    private var settings by mutableStateOf(LyriSettings(tunnel = false))
     private val actions = LyricsActions(
         onCommand = {
             asked += it
             if (it == PlaybackCommand.Pause) song = song(now(), 0f)
             if (it == PlaybackCommand.Play) song = song(now(), 1f)
         },
+        onSilentPlayer = { name, silent -> settings = settings.copy(silentPlayers = if (silent) settings.silentPlayers + name else settings.silentPlayers - name) },
         onSeek = { asked += PlaybackCommand.SeekTo(it); song = song(it, song.speed) },
     )
 
@@ -125,7 +132,7 @@ class RecordScreenTest {
             val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
             CompositionLocalProvider(LocalDensity provides Density(density, 1f), LocalActivity provides null) {
                 LyriTheme(darkTheme = true) { Box(Modifier.requiredSize(widthDp.dp, heightDp.dp).testTag("page")) {
-                    NowPlayingContent(NowPlayingUiState.Playing(song, lyrics), LyriSettings(tunnel = false), actions) {}
+                    NowPlayingContent(NowPlayingUiState.Playing(song, lyrics), settings, actions) {}
                 } }
             }
         }
@@ -275,10 +282,7 @@ class RecordScreenTest {
 
     /** The song's sound is in the video. The system's question is answered beforehand. */
     @Test fun itHasTheSound() {
-        val shell = InstrumentationRegistry.getInstrumentation().uiAutomation
-        for (command in listOf("pm grant ${context.packageName} android.permission.RECORD_AUDIO", "appops set ${context.packageName} PROJECT_MEDIA allow")) {
-            ParcelFileDescriptor.AutoCloseInputStream(shell.executeShellCommand(command)).use { it.readBytes() }
-        }
+        allowSound()
         val rate = 48_000
         val tone = ShortArray(rate * 2) { (sin(it / 2 * 2 * PI * 440 / rate) * 12_000).toInt().toShort() }
         val player = AudioTrack.Builder()
@@ -299,6 +303,46 @@ class RecordScreenTest {
         } finally {
             player.release()
         }
+    }
+
+    private fun allowSound() {
+        val shell = InstrumentationRegistry.getInstrumentation().uiAutomation
+        for (command in listOf("pm grant ${context.packageName} android.permission.RECORD_AUDIO", "appops set ${context.packageName} PROJECT_MEDIA allow")) {
+            ParcelFileDescriptor.AutoCloseInputStream(shell.executeShellCommand(command)).use { it.readBytes() }
+        }
+    }
+
+    /** A music app that lets nothing be heard is not asked for its sound again, unless the user wants to. */
+    @Test fun aSilentAppIsRemembered() {
+        allowSound()
+        lastRecordOptions = RecordOptions(RecordLook.Lines, sound = true)
+        show(400, 860)
+        open()
+        compose.onNodeWithText(text(R.string.record_refused)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.record_start)).performClick()
+        saved()
+        check("silent", RecordShape.Tall, 4_400L..5_900L, sound = true)
+        assertEquals(setOf("com.spotify.music"), settings.silentPlayers)
+        compose.onNodeWithText(text(R.string.record_again)).performClick()
+        run(700)
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(text(R.string.record_sound)))).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 9_000f) }
+        run(800)
+        compose.onNodeWithText(text(R.string.record_refused)).assertExists()
+        capture("record-refused")
+        // Another choice leaves it as it is, and the next video is made without a question.
+        compose.onNodeWithText(text(R.string.record_mark)).performSemanticsAction(SemanticsActions.OnClick)
+        run(200)
+        assertTrue(lastRecordOptions.sound)
+        compose.onNodeWithText(text(R.string.record_start)).performClick()
+        saved()
+        check("unasked", RecordShape.Tall, 4_400L..5_900L, sound = false)
+        compose.onNodeWithText(text(R.string.record_again)).performClick()
+        run(700)
+        compose.onNodeWithText(text(R.string.record_sound)).performSemanticsAction(SemanticsActions.OnClick)
+        run(200)
+        assertEquals(emptySet<String>(), settings.silentPlayers)
+        compose.onNodeWithText(text(R.string.record_refused)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.record_sound_note)).assertExists()
     }
 
     /** The song in a recording stands as it does in the app: the same distances, in proportion. */
@@ -325,8 +369,11 @@ class RecordScreenTest {
         show(400, 860)
         open()
         compose.onNodeWithText(text(R.string.record_start)).performClick()
-        run(2_000)
-        assertEquals(1f, song.speed, 0f)
+        // The song plays in real time: on a slow device a fixed number of frames could outlast the recording.
+        val limit = SystemClock.elapsedRealtime() + 20_000
+        while (song.speed == 0f && SystemClock.elapsedRealtime() < limit) run(16)
+        assertEquals("$asked", 1f, song.speed, 0f)
+        run(160)
         compose.onNodeWithTag("page").performTouchInput { down(center); up() }
         run(600)
         assertEquals(0f, song.speed, 0f)

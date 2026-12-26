@@ -94,7 +94,7 @@ class StarStreak(val tailX: Float, val tailY: Float, val headX: Float, val headY
  * The state of one flight through a song's [units]. Call [frame] once per drawn frame, then read the results.
  * It takes over the camera of the flight [from] before it, so a new song starts without a jump.
  */
-class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = null) {
+open class TunnelFlight(protected val units: List<TunnelUnit>, from: TunnelFlight? = null) {
     /** A lead and the backing vocals sung with it, or what is on screen of them; [index] is the lead's. */
     private class Group(val index: Int) {
         val all = ArrayList<Placement>()
@@ -150,13 +150,18 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
             if (now < units[index].endMs) active = index
         }
         moveCamera(now, timeMs, dt, width, height, upcoming, reduceMotion)
-        val placed = placeUnits(now, width, height, reduceMotion, sizeOf)
-        settle(placed, dt, now)
-        placements = placed.values.sortedWith(compareBy({ (5000 - it.z).roundToInt() }, { it.index }))
+        placements = place(now, dt, width, height, reduceMotion, sizeOf)
     }
 
-    /** The unit whose size places [index] too, although it may have left before it. */
-    internal fun leadOf(index: Int): Int? = leads[index]
+    /** Where the units are at song time [now], in the order they are drawn. */
+    protected open fun place(now: Long, dt: Double, width: Double, height: Double, reduceMotion: Boolean, sizeOf: (Int) -> UnitSize): List<Placement> {
+        val placed = placeUnits(now, width, height, reduceMotion, sizeOf)
+        settle(placed, dt, now)
+        return placed.values.sortedWith(compareBy({ (5000 - it.z).roundToInt() }, { it.index }))
+    }
+
+    /** The units to keep laid out: those on screen, and the leads whose size places others although they may have left before. */
+    internal open val kept: Set<Int> get() = placements.flatMapTo(HashSet()) { listOfNotNull(it.index, leads[it.index]) }
 
     /** The camera stays on the sung word, or on the last one in a gap, and glides so it reaches the next as that is due. */
     private fun moveCamera(now: Long, timeMs: Double, dt: Double, width: Double, height: Double, upcoming: Int, reduceMotion: Boolean) {

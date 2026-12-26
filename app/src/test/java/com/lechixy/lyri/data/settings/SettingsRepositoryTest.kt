@@ -59,6 +59,14 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.Amoled, repo.settings.first().themeMode)
     }
 
+    @Test fun silentPlayersRoundTrip() = runTest {
+        val repo = SettingsRepository(MemoryStore())
+        repo.update { it.copy(silentPlayers = it.silentPlayers + "com.spotify.music") }
+        assertEquals(setOf("com.spotify.music"), repo.settings.first().silentPlayers)
+        repo.update { it.copy(silentPlayers = it.silentPlayers - "com.spotify.music") }
+        assertEquals(emptySet<String>(), repo.settings.first().silentPlayers)
+    }
+
     @Test fun particlesPersist() = runTest {
         val repo = repository()
         assertEquals(true, repo.settings.first().particles)
@@ -70,11 +78,12 @@ class SettingsRepositoryTest {
     @Test fun tunnelSettingsRoundTrip() = runTest {
         val repo = repository()
         assertNull(repo.settings.first().tunnel)
-        repo.update { it.copy(tunnel = false, tunnelSlow = true, tunnelBackdrop = TunnelBackdrop.Amoled, starSync = false, songInfo = false, songIntro = SongIntro.Card) }
+        repo.update { it.copy(tunnel = false, tunnelSlow = true, tunnelBackdrop = TunnelBackdrop.Amoled, tunnelWords = TunnelWords.Lines, starSync = false, songInfo = false, songIntro = SongIntro.Card) }
         val saved = repo.settings.first()
         assertEquals(false, saved.tunnel)
         assertEquals(true, saved.tunnelSlow)
         assertEquals(TunnelBackdrop.Amoled, saved.tunnelBackdrop)
+        assertEquals(TunnelWords.Lines, saved.tunnelWords)
         assertEquals(false, saved.starSync)
         assertEquals(false, saved.songInfo)
         assertEquals(SongIntro.Card, saved.songIntro)
@@ -147,6 +156,7 @@ class SettingsRepositoryTest {
         assertEquals(defaults.edgeLightSize, repo.get(SettingsKeys.EDGE_LIGHT_SIZE).first())
         assertEquals(defaults.edgeLightColor.name, repo.get(SettingsKeys.EDGE_LIGHT_COLOR).first())
         assertEquals(defaults.tunnelBackdrop.name, repo.get(SettingsKeys.TUNNEL_BACKDROP).first())
+        assertEquals(defaults.tunnelWords.name, repo.get(SettingsKeys.TUNNEL_WORDS).first())
         assertEquals(true, repo.get(SettingsKeys.TUNNEL.copy(defaultValue = true)).first())
     }
 

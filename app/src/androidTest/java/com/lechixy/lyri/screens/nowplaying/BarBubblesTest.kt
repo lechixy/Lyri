@@ -36,6 +36,7 @@ import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.data.settings.edgeLightLook
 import com.lechixy.lyri.data.tunnel.tunnelUnits
 import com.lechixy.lyri.testing.shoot
@@ -65,7 +66,7 @@ class BarBubblesTest {
             NowPlaying(PlaybackOrigin.MediaSession("com.spotify.music"), "Mavi", "Başka Biri", "Album", 192_000, 3_200, SystemClock.elapsedRealtime(), 1f, null, art),
             if (!timed) LyricsUiState.Plain(rows.joinToString("\n") { it.line.text }) else LyricsUiState.Timed(rows, tunnel = emphasis.tunnelUnits(rows.map { it.line })),
         )
-        val actions = LyricsActions(onSongInfo = { settings = settings.copy(songInfo = it) }, onCoverStyle = { settings = settings.copy(coverStyle = it) }, onTranslate = { settings = settings.copy(translate = it) }, onBackdrop = { settings = settings.copy(tunnelBackdrop = it) }, onEdgeLight = { settings = settings.copy(edgeLight = it.style, edgeLightColor = it.color, edgeLightStrength = it.strength, edgeLightSize = it.size) })
+        val actions = LyricsActions(onSongInfo = { settings = settings.copy(songInfo = it) }, onCoverStyle = { settings = settings.copy(coverStyle = it) }, onTranslate = { settings = settings.copy(translate = it) }, onBackdrop = { settings = settings.copy(tunnelBackdrop = it) }, onTunnelWords = { settings = settings.copy(tunnelWords = it) }, onEdgeLight = { settings = settings.copy(edgeLight = it.style, edgeLightColor = it.color, edgeLightStrength = it.strength, edgeLightSize = it.size) })
         compose.mainClock.autoAdvance = false
         compose.setContent {
             // The device's own density: a bubble has a window of its own, which takes no other.
@@ -213,6 +214,10 @@ class BarBubblesTest {
             assertEquals(backdrop, settings.tunnelBackdrop)
             shoot("bubble-backdrop-$backdrop")
         }
+        compose.onNodeWithText(text(TunnelWords.Lines.label)).performClick()
+        run(700)
+        assertEquals(TunnelWords.Lines, settings.tunnelWords)
+        shoot("bubble-tunnel-lines")
     }
 
     @Test fun theLeastAndTheMost() {

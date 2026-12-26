@@ -85,6 +85,7 @@ import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.edgeLightLook
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.screens.nowplaying.motion.SymbolPainter
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionSheet
@@ -124,6 +125,9 @@ class LyricsActions(
     val onTimeLeft: (Boolean) -> Unit = {},
     val onFullscreenInfo: (Boolean) -> Unit = {},
     val onCoverStyle: (CoverStyle) -> Unit = {},
+    /** Whether the music app of this package keeps its sound from being recorded. */
+    val onSilentPlayer: (String, Boolean) -> Unit = { _, _ -> },
+    val onTunnelWords: (TunnelWords) -> Unit = {},
 )
 
 /**
@@ -180,8 +184,8 @@ fun TimedLyrics(
         Crossfade(tunnel && lyrics.tunnel.isNotEmpty(), animationSpec = tween(420), label = "view") { flying ->
             if (flying) Box {
                 TunnelLyrics(
-                    lyrics.tunnel, lyrics.themes, positionProvider, sky, accent, motion, settings.particles, description,
-                    Modifier.fillMaxSize(), onSlow = if (settings.tunnel == null) onTunnelSlow else null,
+                    lyrics.tunnel(settings.tunnelWords), lyrics.themes, positionProvider, sky, accent, motion, settings.particles, description,
+                    Modifier.fillMaxSize(), onSlow = if (settings.tunnel == null) onTunnelSlow else null, words = settings.tunnelWords,
                 )
                 // The last words have flown past by then.
                 val position by rememberUpdatedState(positionProvider)
@@ -275,7 +279,7 @@ private fun TranslateButton(state: LyricsControlsState) = BubbleButton(
 private fun BackdropButton(state: LyricsControlsState) {
     val backdrop = state.settings.tunnelBackdrop
     BubbleButton(backdrop.icon, stringResource(R.string.tunnel_backdrop, stringResource(backdrop.label)), null, state.accent) {
-        BackdropChoices(backdrop, state.actions.onBackdrop, state.accent)
+        TunnelChoices(state.settings.tunnelWords, state.actions.onTunnelWords, backdrop, state.actions.onBackdrop, state.accent)
     }
 }
 
@@ -302,6 +306,11 @@ private fun FadingButton(shown: Boolean, button: @Composable () -> Unit) =
     AnimatedVisibility(shown, enter = fadeIn(tween(BAR_FADE_MS)), exit = fadeOut(tween(BAR_FADE_MS))) { button() }
 
 private const val BAR_FADE_MS = 220
+
+val TunnelWords.label: Int get() = when (this) {
+    TunnelWords.Flying -> R.string.tunnel_words_flying
+    TunnelWords.Lines -> R.string.tunnel_words_lines
+}
 
 val TunnelBackdrop.label: Int get() = when (this) {
     TunnelBackdrop.Album -> R.string.tunnel_backdrop_album

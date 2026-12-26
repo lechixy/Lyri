@@ -39,6 +39,7 @@ import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 
 internal val EdgeLight.label: Int get() = when (this) {
     EdgeLight.Blurred -> R.string.edge_light_blurred
@@ -92,9 +93,11 @@ internal fun SongInfoChoices(shown: Boolean, fullscreen: Boolean, style: CoverSt
     Choices { CoverStyle.entries.forEach { Choice(stringResource(it.label), it == style, accent, icon = it.icon) { onStyle(it) } } }
 }
 
-/** What fills the tunnel behind the words. */
+/** How the words of the tunnel come, and what fills it behind them. */
 @Composable
-internal fun BackdropChoices(backdrop: TunnelBackdrop, onBackdrop: (TunnelBackdrop) -> Unit, accent: Color) = BubbleColumn(R.string.settings_tunnel_backdrop) {
+internal fun TunnelChoices(words: TunnelWords, onWords: (TunnelWords) -> Unit, backdrop: TunnelBackdrop, onBackdrop: (TunnelBackdrop) -> Unit, accent: Color) = BubbleColumn(R.string.settings_tunnel_words) {
+    Choices { TunnelWords.entries.forEach { Choice(stringResource(it.label), it == words, accent) { onWords(it) } } }
+    BubbleTitle(R.string.settings_tunnel_backdrop)
     Choices { TunnelBackdrop.entries.forEach { Choice(stringResource(it.label), it == backdrop, accent, icon = it.icon) { onBackdrop(it) } } }
 }
 

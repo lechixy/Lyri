@@ -17,6 +17,7 @@ import com.lechixy.lyri.data.settings.EdgeLightLook
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.screens.welcome.Tour
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -109,6 +110,7 @@ class SettingsViewModel @Inject constructor(
     fun setTunnel(enabled: Boolean) = update { it.copy(tunnel = enabled) }
     fun setTunnelSlow() = update { it.copy(tunnelSlow = true) }
     fun setTunnelBackdrop(backdrop: TunnelBackdrop) = update { it.copy(tunnelBackdrop = backdrop) }
+    fun setTunnelWords(words: TunnelWords) = update { it.copy(tunnelWords = words) }
     fun setStarSync(enabled: Boolean) = update { it.copy(starSync = enabled) }
     fun setEdgeLight(look: EdgeLightLook) = update {
         it.copy(edgeLight = look.style, edgeLightColor = look.color, edgeLightStrength = look.strength, edgeLightSize = look.size)
@@ -117,6 +119,8 @@ class SettingsViewModel @Inject constructor(
     fun setFullscreenInfo(shown: Boolean) = update { it.copy(fullscreenInfo = shown) }
     fun setCoverStyle(style: CoverStyle) = update { it.copy(coverStyle = style) }
     fun setTimeLeft(shown: Boolean) = update { it.copy(timeLeft = shown) }
+    /** Remembers whether the music app [name] keeps its sound from being recorded. */
+    fun setSilentPlayer(name: String, silent: Boolean) = update { it.copy(silentPlayers = if (silent) it.silentPlayers + name else it.silentPlayers - name) }
     fun setSongInfo(shown: Boolean) = update { it.copy(songInfo = shown) }
 
     /** Whether the tour was opened again from the settings. */

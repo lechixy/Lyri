@@ -53,6 +53,7 @@ import com.lechixy.lyri.data.settings.SettingsKeys
 import com.lechixy.lyri.data.settings.SongIntro
 import com.lechixy.lyri.data.settings.ThemeMode
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.screens.nowplaying.label
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.motion.wordVibrator
@@ -230,7 +231,7 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
             )
         },
         SettingsEntry("tunnel", R.string.tunnel_view, R.string.settings_tunnel_summary, appearance, R.string.settings_lyrics_section,
-            searchTerms = listOf(R.string.settings_tunnel_backdrop) + TunnelBackdrop.entries.map { it.label }) { TunnelSetting(viewModel) },
+            searchTerms = listOf(R.string.settings_tunnel_words, R.string.settings_tunnel_backdrop) + TunnelWords.entries.map { it.label } + TunnelBackdrop.entries.map { it.label }) { TunnelSetting(viewModel) },
         SettingsEntry("stage", R.string.stage, R.string.settings_stage_summary, SettingsDestinations.FLOATING, R.string.settings_stage_section) {
             val context = LocalContext.current
             SettingAction(stringResource(R.string.stage), context::openScreenSaver, description = stringResource(R.string.settings_stage_summary), icon = R.drawable.ic_stage)
@@ -383,6 +384,12 @@ private fun TunnelSetting(viewModel: SettingsViewModel) {
         toggleKey = key,
         initiallyExpanded = true,
     ) { enabled ->
+        SettingDropdown(
+            SettingsKeys.TUNNEL_WORDS, stringResource(R.string.settings_tunnel_words),
+            options = TunnelWords.entries.map { it.name to stringResource(it.label) },
+            icon = R.drawable.ic_nav_lyrics,
+            enabled = enabled,
+        )
         SettingDropdown(
             SettingsKeys.TUNNEL_BACKDROP, stringResource(R.string.settings_tunnel_backdrop),
             options = TunnelBackdrop.entries.map { it.name to stringResource(it.label) },

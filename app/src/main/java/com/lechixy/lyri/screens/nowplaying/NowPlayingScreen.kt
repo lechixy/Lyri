@@ -123,7 +123,7 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), page: NowPla
         LyricsActions(
             settings::setTunnel, settings::setTunnelSlow, settings::setTunnelBackdrop, settings::setStarSync, settings::setSongInfo,
             session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite, settings::setEdgeLight, settings::setTranslate, settings::setTimeLeft,
-            settings::setFullscreenInfo, settings::setCoverStyle,
+            settings::setFullscreenInfo, settings::setCoverStyle, settings::setSilentPlayer, settings::setTunnelWords,
         )
     }
     // The small window shows its own lyrics over the page.

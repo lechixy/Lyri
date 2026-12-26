@@ -65,6 +65,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.lechixy.lyri.data.emphasis.ThemeStyle
 import com.lechixy.lyri.data.lyrics.LyricLine
 import com.lechixy.lyri.data.settings.TunnelBackdrop
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.data.tunnel.TunnelUnit
 import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.EmphasisLevels
@@ -159,8 +160,8 @@ private class TunnelScene(private val units: List<TunnelUnit>, private val look:
             val layout = item(index).layout
             UnitSize(layout.textWidth * zoom / density.toDouble(), layout.height * zoom / density.toDouble(), width.toDouble())
         }
-        val placed = flight.placements.flatMapTo(HashSet()) { listOfNotNull(it.index, flight.leadOf(it.index)) }
-        items.entries.removeAll { (index, item) -> (index !in placed).also { gone -> if (gone) graphics.releaseGraphicsLayer(item.layer) } }
+        val kept = flight.kept
+        items.entries.removeAll { (index, item) -> (index !in kept).also { gone -> if (gone) graphics.releaseGraphicsLayer(item.layer) } }
         showCue()
     }
 
@@ -239,7 +240,7 @@ class TunnelSky {
     var stage by mutableStateOf(Rect.Zero)
 
     /** Starts the flight through a song's [units] from where the camera is. */
-    internal fun board(units: List<TunnelUnit>): TunnelFlight = TunnelFlight(units, flight).also {
+    internal fun board(units: List<TunnelUnit>, words: TunnelWords): TunnelFlight = (if (words == TunnelWords.Lines) LineFlight(units, flight) else TunnelFlight(units, flight)).also {
         flight = it
         ridden = true
     }
@@ -264,7 +265,7 @@ class TunnelSky {
 }
 
 /**
- * Lyrics flying toward the reader. They draw no background: [TunnelBackground] fills the window behind them.
+ * Lyrics flying toward the reader, or building up line by line, as the [units] were made for. They draw no background: [TunnelBackground] fills the window behind them.
  * [onSlow] is called once if the device cannot keep it smooth.
  */
 @Composable
@@ -278,6 +279,7 @@ fun TunnelLyrics(
     particles: Boolean,
     description: String,
     modifier: Modifier = Modifier,
+    words: TunnelWords = TunnelWords.Flying,
     onSlow: (() -> Unit)? = null,
 ) {
     val sheet = rememberMotionSheet()
@@ -286,7 +288,7 @@ fun TunnelLyrics(
     val scale = LocalLyricScale.current
     val look = remember(themes, sheet, motionAllowed, particles) { TunnelLook(themes, sheet, motionAllowed, particles) }
     SideEffect { look.colors = SungColors(Color.White, UnsungGrey, UnsungGrey, accent) }
-    val flight = remember(units, sky) { sky.board(units) }
+    val flight = remember(units, words, sky) { sky.board(units, words) }
     DisposableEffect(flight) { onDispose { sky.leave(flight) } }
     val scene = remember(flight, look, graphics) { TunnelScene(units, look, graphics, flight) }
     DisposableEffect(scene) { onDispose { scene.release() } }

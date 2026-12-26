@@ -2,6 +2,7 @@ package com.lechixy.lyri.screens.nowplaying
 
 import com.lechixy.lyri.data.emphasis.ThemeStyle
 import com.lechixy.lyri.data.emphasis.Emphasis
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.data.tunnel.TunnelUnit
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricsOrigin
@@ -14,6 +15,8 @@ sealed interface LyricsUiState {
         val rows: List<LyricRow>,
         val themes: Map<String, ThemeStyle> = emptyMap(),
         val tunnel: List<TunnelUnit> = emptyList(),
+        /** The same for [TunnelWords.Lines]. */
+        val lineWords: List<TunnelUnit> = emptyList(),
         /** Who wrote the words; null until that is known. */
         val writers: List<String>? = null,
         val origin: LyricsOrigin = LyricsOrigin(),
@@ -21,7 +24,9 @@ sealed interface LyricsUiState {
         val romanized: Map<String, String> = emptyMap(),
         /** What lines in another language mean, by their text. */
         val translated: Map<String, String> = emptyMap(),
-    ) : LyricsUiState
+    ) : LyricsUiState {
+        fun tunnel(words: TunnelWords) = if (words == TunnelWords.Lines) lineWords else tunnel
+    }
     /** Lyrics without timing; [emphasis] words are shown in their theme's colours, and [effects] in them play when tapped. */
     data class Plain(
         val text: String,

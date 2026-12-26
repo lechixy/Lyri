@@ -84,7 +84,10 @@
     <string name="tunnel_backdrop_tint">Album colours</string>
     <string name="tunnel_backdrop_amoled">AMOLED black</string>
     <string name="star_sync">Sync stars to lyrics</string>
-    <string name="settings_tunnel_summary">Lyrics fly toward you word by word. Until you choose, Lyri turns it on where the device can keep it smooth.</string>
+    <string name="settings_tunnel_summary">Lyrics fly toward you word by word, or build up line by line. Until you choose, Lyri turns it on where the device can keep it smooth.</string>
+    <string name="settings_tunnel_words">How words come</string>
+    <string name="tunnel_words_flying">Flying words</string>
+    <string name="tunnel_words_lines">Whole lines</string>
     <string name="settings_tunnel_backdrop">Tunnel background</string>
     <string name="settings_star_sync_summary">The stars behind the lyrics move at the pace of the words.</string>
     <string name="settings_song_intro">When the song changes</string>
@@ -342,6 +345,7 @@
     <string name="record_guide">Show what TikTok covers</string>
     <string name="record_sound">The song\'s sound</string>
     <string name="record_sound_note">Android asks you each time. Its question is about the whole screen, but the video only gets this picture and the music. The microphone is not used.</string>
+    <string name="record_refused">This music app did not let its sound be recorded. To try again, turn this on.</string>
     <string name="record_no_microphone">Without the microphone permission the video has no sound.</string>
     <string name="record_notification">Recording a video</string>
     <string name="record_saved">Saved to your gallery</string>

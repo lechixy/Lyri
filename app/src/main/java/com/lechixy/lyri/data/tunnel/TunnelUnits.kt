@@ -24,7 +24,8 @@ data class Route(val curveX: Double, val curveY: Double, val exitX: Double, val 
 /**
  * A single word, a few quick ones, or a whole themed phrase so its effect plays as one. [x] and [y] are its offset from the
  * tunnel's axis as fractions of the stage. A [backing] unit was sung in brackets; [partner] is the index of the lead it is
- * drawn under. [cue] is set for themed units and covers all of [text].
+ * drawn under. [cue] is set for themed units and covers all of [text]. For [lineUnits], [line] is the lyric line it belongs to,
+ * and a [glued] unit follows the one before it without a space.
  */
 data class TunnelUnit(
     val text: String,
@@ -38,6 +39,8 @@ data class TunnelUnit(
     val y: Double = 0.0,
     val route: Route = Route(0.0, 0.0, 0.0, 0.0, 0.0),
     val partner: Int? = null,
+    val line: Int = 0,
+    val glued: Boolean = false,
 )
 
 /** The site's repeatable random numbers in [0, 1). */
@@ -107,8 +110,8 @@ private val capitalised = Regex("^\\P{L}*\\p{Lu}")
 private fun List<LyricWord>.text() = joinToString("") { it.text }
 private fun List<LyricWord>.span() = last().endMs - first().startMs
 
-/** Joins timing tokens into spoken words: some lyrics time syllables, which have no space between them. */
-private fun spokenWords(tokens: List<LyricWord>): List<List<LyricWord>> {
+/** Joins timing tokens into words: some lyrics time syllables, which have no space between them. */
+private fun joinedWords(tokens: List<LyricWord>): List<List<LyricWord>> {
     val groups = ArrayList<List<LyricWord>>()
     var current = ArrayList<LyricWord>()
     for (token in tokens) {
@@ -119,9 +122,12 @@ private fun spokenWords(tokens: List<LyricWord>): List<List<LyricWord>> {
         }
     }
     if (current.isNotEmpty()) groups += current
-    // A word with no letters or digits ("-", "—", "...", a lone quote) would fly past as a unit of its own.
-    return groups.filter { group -> group.any { spoken.containsMatchIn(it.text) } }
+    return groups
 }
+
+/** The [joinedWords] that are sung. One with no letters or digits ("-", "—", "...", a lone quote) would fly past as a unit of its own. */
+private fun spokenWords(tokens: List<LyricWord>): List<List<LyricWord>> =
+    joinedWords(tokens).filter { group -> group.any { spoken.containsMatchIn(it.text) } }
 
 /**
  * Drops the punctuation a word in the tunnel doesn't need: commas, dashes, dots and quotes. Kept: "?" and "!", an apostrophe
@@ -284,3 +290,38 @@ fun LyricEmphasis.tunnelUnits(lines: List<LyricLine>): List<TunnelUnit> {
     }
     return units
 }
+
+/** Scripts written without spaces: each timed part of theirs is a word of its own. */
+private val unspacedScript = Regex("[\u3040-\u30ff\u3400-\u9fff]")
+
+/**
+ * The units of a song's [lines] for the view that builds up whole lines: every word on its own, or a themed phrase, sorted
+ * by when it is sung. Those of one line and voice are in the order they are read.
+ */
+fun LyricEmphasis.lineUnits(lines: List<LyricLine>): List<TunnelUnit> = lines.flatMapIndexed { lineIndex, source ->
+    val layers = splitBackingVocals(source.copy(words = timedWords(source, lines.getOrNull(lineIndex + 1))))
+    val units = ArrayList<TunnelUnit>()
+    for ((line, backing) in listOfNotNull(layers.lead?.let { it to false }, layers.backing?.let { it to true })) {
+        val accents = wordAccents(line.words.orEmpty())
+        val cues = prepare(line)
+        var spaced = true
+        fun add(tokens: List<LyricWord>, cue: Cue?) {
+            val glued = !spaced
+            spaced = trailingSpace.containsMatchIn(tokens.last().text)
+            val trimmed = trimUnitEdges(tokens)
+            val text = trimmed.text()
+            if (spoken.containsMatchIn(text)) units += TunnelUnit(
+                text, trimmed, accents, cue?.copy(start = 0, end = text.length), backing, trimmed.first().startMs, trimmed.last().endMs, line = lineIndex, glued = glued,
+            )
+        }
+        for (piece in lyricPieces(line, cues)) {
+            val words = piece.words?.takeIf { it.isNotEmpty() } ?: continue
+            // A themed word sung too briefly to show its effect is a plain word.
+            if (piece.cue != null && words.span() >= MIN_THEMED_MS) add(words, cues[piece.cue])
+            else for (word in joinedWords(words)) {
+                if (word.any { unspacedScript.containsMatchIn(it.text) }) word.forEach { add(listOf(it), null) } else add(word, null)
+            }
+        }
+    }
+    units
+}.sortedBy { it.startMs }

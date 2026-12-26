@@ -82,7 +82,10 @@
     <string name="tunnel_backdrop_tint">Albüm renkleri</string>
     <string name="tunnel_backdrop_amoled">AMOLED siyah</string>
     <string name="star_sync">Yıldızları sözlere eşle</string>
-    <string name="settings_tunnel_summary" tools:ignore="Typos">Sözler kelime kelime sana doğru uçar. Sen seçene kadar Lyri, cihazın akıcı çalıştırabildiği yerde açar.</string>
+    <string name="settings_tunnel_summary" tools:ignore="Typos">Sözler kelime kelime sana doğru uçar ya da mısra mısra tamamlanır. Sen seçene kadar Lyri, cihazın akıcı çalıştırabildiği yerde açar.</string>
+    <string name="settings_tunnel_words">Sözlerin gelişi</string>
+    <string name="tunnel_words_flying">Uçan kelimeler</string>
+    <string name="tunnel_words_lines">Mısra mısra</string>
     <string name="settings_tunnel_backdrop">Tünel arka planı</string>
     <string name="settings_star_sync_summary">Sözlerin arkasındaki yıldızlar kelimelerin hızında hareket eder.</string>
     <string name="settings_song_intro">Şarkı değişince</string>
@@ -337,6 +340,7 @@
     <string name="record_guide">TikTok\'un kapattığı yerleri göster</string>
     <string name="record_sound">Şarkının sesi</string>
     <string name="record_sound_note">Android her seferinde sorar. Soru tüm ekran için sorulur ama videoya yalnızca bu görüntü ve müzik girer. Mikrofon kullanılmaz.</string>
+    <string name="record_refused">Bu müzik uygulaması sesinin kaydedilmesine izin vermedi. Tekrar denemek için aç.</string>
     <string name="record_no_microphone">Mikrofon izni olmadan videoda ses olmaz.</string>
     <string name="record_notification">Video kaydediliyor</string>
     <string name="record_saved">Galerine kaydedildi</string>

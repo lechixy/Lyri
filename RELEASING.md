@@ -38,8 +38,9 @@ Dosya adı ile alias aynı olmak zorunda değildir.
 
 1. `app/build.gradle.kts` içindeki `versionName` değerini sürüme göre ayarlayın.
 2. İlk sürümden sonraki her sürümde `versionCode` değerini artırın (1, 2, 3, ...).
-3. Değişiklikleri ve workflow'u commit edip GitHub'a gönderin.
-4. Aynı commit'e sürüm tag'i ekleyip gönderin:
+3. Sürüm notunu `.github/release-notes/<versionName>.md` dosyasına yazın (örneğin `0.1.0.md`). Not hem GitHub Release'te hem uygulamanın sürüm penceresinde görünür; dosya yoksa yalnızca GitHub'ın oluşturduğu liste yayınlanır.
+4. Değişiklikleri ve workflow'u commit edip GitHub'a gönderin.
+5. Aynı commit'e sürüm tag'i ekleyip gönderin:
 
 ```powershell
 git tag v0.1.0

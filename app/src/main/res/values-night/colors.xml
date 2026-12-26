@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The start of the app stays dark at night. -->
+    <color name="splash_background">#FF0B3238</color>
+    <color name="splash_mark">#FFFFFFFF</color>
+    <color name="splash_accent">#FF85CED1</color>
+</resources>

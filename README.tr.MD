@@ -1,9 +1,12 @@
 <p align="center">
-  <img width="65%" alt="Lyri afişi" src=".github/assets/banner.webp">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.webp">
+    <img width="45%" alt="Lyri logosu" src=".github/assets/banner.webp">
+  </picture>
 </p>
 
 <p align="center">
-  Ne çalarsan çal, müzikle birlikte hareket eden şarkı sözleri 💜<br>
+  Ne çalarsan çal, müzikle birlikte hareket eden şarkı sözleri 🩵<br>
   Yerel Material 3 tasarım. Kelime kelime, temalı ve animasyonlu. Telefon ve tablet için.
 </p>
 
@@ -12,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF7FBE?style=flat-square" alt="Lisans: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-85CED1?style=flat-square" alt="Lisans: MIT"></a>
   <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11 veya üzeri"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/v/release/lechixy/Lyri?style=flat-square&amp;include_prereleases&amp;label=release" alt="Ön sürümler dahil son GitHub sürümü"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/downloads/lechixy/Lyri/total?style=flat-square" alt="GitHub indirmeleri"></a>
@@ -40,7 +43,7 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Her müzik uygulamasını takip et:** Lyri çalan şarkıyı müzik uygulamalarının medya kontrollerinden öğrenir. Hangilerini takip edeceğini sen seçersin.
 - **Kelime kelime eşlik et:** sözler sesle birlikte dolar, geri vokaller kendi satırında, ikinci şarkıcının satırları karşı tarafta durur.
 - **Kelimelerin canlanışını izle:** Türkçe ve İngilizce 400'den fazla kelime teması; her birinin kendi renkleri, sembolleri ve harf hareketleri var.
-- **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm.
+- **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm. İstersen her mısra, editlerdeki gibi söylendikçe ortada tamamlanır.
 - **Plağı koy:** kapağa dokun; dönen bir plağa veya resimli plağa dönüşsün, iğnesi şarkıyı takip etsin.
 - **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak. Şiddetini ve kapladığı yeri üst çubuktan ayarla.
 - **Şarkının havasını gör:** sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında camda yağmur, kıvılcım veya kar.
@@ -50,7 +53,7 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin. Kendi sözlerini dosyadan veya panodan getirebilir, satırları şarkıya dokunarak kendin zamanlayabilir ve istersen LRCLIB'de paylaşabilirsin.
 - **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde, hızlı ayarlarda kendi kutucuğu olan küçük bir kart. Dört yazı boyutu her mesafeye uyar.
 - **Sahneye koy:** Lyri'yi ekran koruyucu olarak seç; cihaz şarj olurken kapağı, saati ve büyük sözleri göster.
-- **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya resim olarak paylaş: biçimini ve arka planını seç, bir kelimeye dokunup efektini istediğin anda durdur. Ya da kayıt ekranında videosunu yap: Lyri yalnızca o satırları çalar ve videoyu galerine kaydeder; müzik uygulaması izin veriyorsa şarkının sesiyle. Düğmesiz bir görüntü veya şarkı bilgisi ve kontrolleriyle, uygulamanın düğmeleri olmadan Şimdi Çalıyor ekranı; dikey, yatay veya kare, şarkının arka planında, siyahta veya yeşil perdede. Ana ekran widget'ı her gün bir favorini gösterir.
+- **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya resim olarak paylaş: biçimini ve arka planını seç, bir kelimeye dokunup efektini istediğin anda durdur. Ya da kayıt ekranında videosunu yap: Lyri yalnızca o satırları çalar ve videoyu galerine kaydeder; istersen ve müzik uygulaması izin veriyorsa (Spotify vermiyor) şarkının sesiyle. Düğmesiz bir görüntü veya şarkı bilgisi ve kontrolleriyle, uygulamanın düğmeleri olmadan Şimdi Çalıyor ekranı; dikey, yatay veya kare, şarkının arka planında, siyahta veya yeşil perdede. Ana ekran widget'ı her gün bir favorini gösterir.
 - **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
 - **Düzenini koru:** ayarların, kütüphanen, favori satırların ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
 - **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.
@@ -74,8 +77,8 @@ Sözler topluluk servislerinden gelir; bu yüzden bazı şarkıların sözü olm
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src=".github/assets/tablet_1.webp" alt="tablette iki şarkıcı ve romanize sözler" width="480"><br><strong>İki şarkıcı ve romanize sözler</strong></td>
-    <td align="center" width="50%"><img src=".github/assets/tablet_2.webp" alt="tablette şarkı bilgileriyle Şimdi Çalıyor sayfası" width="480"><br><strong>Şarkının yanında sözleri</strong></td>
+    <td align="center" width="50%"><img src=".github/assets/tablet_1.webp" alt="tablette dönen plağın yanında iki şarkıcının sözleri" width="480"><br><strong>Dönen plağın yanında sözler</strong></td>
+    <td align="center" width="50%"><img src=".github/assets/tablet_2.webp" alt="tablette şarkı bilgileriyle tünel görünümü" width="480"><br><strong>Şarkının yanında tünel</strong></td>
   </tr>
 </table>
 
@@ -101,7 +104,7 @@ Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `
 
 - Lyri bildirim erişimini yalnızca müzik uygulamalarının medya kontrollerine ulaşmak için kullanır. Bildirimlerinin içeriğini okumaz.
 - Söz bulmak için şarkının adını ve sanatçısını, servis alıyorsa albümünü ve süresini açık olan söz kaynaklarına gönderir; söz yazarları için [MusicBrainz](https://musicbrainz.org)'e sorabilir. Müzik uygulaman sıradaki şarkıyı bildiriyorsa onun sözlerini de aynı yolla önceden arar.
-- Kaydettiğin videolar cihazında kalır. Android, şarkının sesi için mikrofon iznini ve her seferinde ekranın kaydedilip kaydedilemeyeceğini sorar; Lyri ne mikrofonu ne de ekranı kullanır, yalnızca diğer uygulamaların medya olarak çaldığı sesi alır.
+- Kaydettiğin videolar cihazında kalır. Şarkının sesini açarsan Android mikrofon iznini ve her seferinde ekranın kaydedilip kaydedilemeyeceğini sorar; Lyri ne mikrofonu ne de ekranı kullanır, yalnızca diğer uygulamaların medya olarak çaldığı sesi alır.
 - Çeviri sen açana kadar kapalıdır. Açınca [ML Kit](https://developers.google.com/ml-kit/language/translation) üzerinden [Google Translate](https://cloud.google.com/translate) kullanır: diller Google'dan iner ve sözler cihazında çevrilir, ama ML Kit cihaz ve kullanımıyla ilgili teknik verileri Google'a gönderir.
 - Kendin zamanladığın sözler cihazında kalır. Yalnızca sen göndermeyi seçip onaylarsan LRCLIB'de yayımlanır.
 - Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar.

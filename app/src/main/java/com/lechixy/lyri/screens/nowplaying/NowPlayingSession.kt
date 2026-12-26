@@ -402,10 +402,12 @@ class NowPlayingSession(
     private suspend fun LyricsUiState.withCuesOrThrow(): LyricsUiState = when (this) {
         is LyricsUiState.Timed -> {
             val withCues = rows.map { row -> if (row is LyricRow.Line) emphasis.row(row) else row }
-            val tunnel = emphasis.tunnel(rows.filterIsInstance<LyricRow.Line>().map { it.line })
+            val lines = rows.filterIsInstance<LyricRow.Line>().map { it.line }
+            val tunnel = emphasis.tunnel(lines)
+            val lineWords = emphasis.lineWords(lines)
             val themes = withCues.flatMap { (it as? LyricRow.Line)?.cues.orEmpty() }.mapTo(HashSet()) { it.theme }
-            tunnel.mapNotNullTo(themes) { it.cue?.theme }
-            copy(rows = withCues, themes = emphasis.styles(themes), tunnel = tunnel)
+            (tunnel + lineWords).mapNotNullTo(themes) { it.cue?.theme }
+            copy(rows = withCues, themes = emphasis.styles(themes), tunnel = tunnel, lineWords = lineWords)
         }
         is LyricsUiState.Plain -> {
             val found = this@NowPlayingSession.emphasis.plain(text)

@@ -5,6 +5,7 @@ import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.VocalLayer
 import com.lechixy.lyri.data.lyrics.splitBackingVocals
 import com.lechixy.lyri.data.tunnel.TunnelUnit
+import com.lechixy.lyri.data.tunnel.lineUnits
 import com.lechixy.lyri.data.tunnel.tunnelUnits
 import com.lechixy.lyri.data.library.Customization
 import com.lechixy.lyri.data.library.LibraryRepository
@@ -41,6 +42,8 @@ interface EmphasisSource {
     suspend fun plain(text: String): PlainEmphasis
     /** What flies through the tunnel view for a song's [lines]. */
     suspend fun tunnel(lines: List<LyricLine>): List<TunnelUnit>
+    /** The words that build up the same [lines], one line after the other. */
+    suspend fun lineWords(lines: List<LyricLine>): List<TunnelUnit> = emptyList()
     suspend fun styles(themes: Set<String>): Map<String, ThemeStyle>
 }
 
@@ -85,6 +88,7 @@ class DefaultEmphasisSource @Inject constructor(
     override suspend fun row(row: LyricRow.Line) = withContext(Dispatchers.Default) { engine().layered(row) }
     override suspend fun plain(text: String) = withContext(Dispatchers.Default) { engine().plainEmphasis(text) }
     override suspend fun tunnel(lines: List<LyricLine>) = withContext(Dispatchers.Default) { engine().tunnelUnits(lines) }
+    override suspend fun lineWords(lines: List<LyricLine>) = withContext(Dispatchers.Default) { engine().lineUnits(lines) }
     override suspend fun styles(themes: Set<String>) = withContext(Dispatchers.Default) {
         themes.mapNotNull { id -> engine().style(id)?.let { id to it } }.toMap()
     }

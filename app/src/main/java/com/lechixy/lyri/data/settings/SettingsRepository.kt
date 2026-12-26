@@ -27,6 +27,9 @@ enum class ThemeMode { System, Light, Dark, Amoled }
 /** What fills the tunnel view behind the words: the blurred cover, a wash of its colours, or black. */
 enum class TunnelBackdrop { Album, Tint, Amoled }
 
+/** How words come in the tunnel view: flying past one by one, or building up the whole line in the middle. */
+enum class TunnelWords { Flying, Lines }
+
 /** The light at the edges of Now Playing: soft and strongest in the corners, a thin line, one that rises and falls, or none. */
 enum class EdgeLight { Blurred, Stripe, Wave, Off }
 
@@ -63,6 +66,7 @@ data class LyriSettings(
     /** Set when the automatic tunnel view ran too slowly here, so lyrics open as a list from then on. */
     val tunnelSlow: Boolean = false,
     val tunnelBackdrop: TunnelBackdrop = TunnelBackdrop.Album,
+    val tunnelWords: TunnelWords = TunnelWords.Flying,
     /** Whether the stars behind the lyrics fly at the pace of the words. */
     val starSync: Boolean = true,
     /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
@@ -88,6 +92,8 @@ data class LyriSettings(
     val edgeLightStrength: Int = 60,
     val edgeLightSize: Int = 60,
     val textSize: LyricTextSize = LyricTextSize.Normal,
+    /** The music apps that did not let their sound be recorded. */
+    val silentPlayers: Set<String> = emptySet(),
 )
 
 val LyriSettings.edgeLightLook get() = EdgeLightLook(edgeLight, edgeLightColor, edgeLightStrength, edgeLightSize)
@@ -109,6 +115,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             tunnel = preferences[SettingsKeys.TUNNEL.key],
             tunnelSlow = preferences[SettingsKeys.TUNNEL_SLOW.key] ?: false,
             tunnelBackdrop = preferences[SettingsKeys.TUNNEL_BACKDROP.key]?.let { name -> TunnelBackdrop.entries.firstOrNull { it.name == name } } ?: TunnelBackdrop.Album,
+            tunnelWords = preferences[SettingsKeys.TUNNEL_WORDS.key]?.let { name -> TunnelWords.entries.firstOrNull { it.name == name } } ?: TunnelWords.Flying,
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
             songMood = preferences[SettingsKeys.SONG_MOOD.key] ?: true,
             translate = preferences[SettingsKeys.TRANSLATE.key] ?: false,
@@ -124,6 +131,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             edgeLightStrength = preferences[SettingsKeys.EDGE_LIGHT_STRENGTH.key]?.takeIf { it in EDGE_LIGHT_RANGE } ?: 60,
             edgeLightSize = preferences[SettingsKeys.EDGE_LIGHT_SIZE.key]?.takeIf { it in EDGE_LIGHT_RANGE } ?: 60,
             textSize = preferences[SettingsKeys.TEXT_SIZE.key]?.let { name -> LyricTextSize.entries.firstOrNull { it.name == name } } ?: LyricTextSize.Normal,
+            silentPlayers = preferences[SettingsKeys.SILENT_PLAYERS.key].orEmpty(),
         )
 
     /** Changes what [transform] changes, in one step with reading it; what it leaves alone stays as it is, unset as well. */
@@ -144,6 +152,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.TUNNEL) { it.tunnel }
             put(SettingsKeys.TUNNEL_SLOW) { it.tunnelSlow }
             put(SettingsKeys.TUNNEL_BACKDROP) { it.tunnelBackdrop.name }
+            put(SettingsKeys.TUNNEL_WORDS) { it.tunnelWords.name }
             put(SettingsKeys.STAR_SYNC) { it.starSync }
             put(SettingsKeys.SONG_MOOD) { it.songMood }
             put(SettingsKeys.TRANSLATE) { it.translate }
@@ -159,6 +168,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.EDGE_LIGHT_STRENGTH) { it.edgeLightStrength }
             put(SettingsKeys.EDGE_LIGHT_SIZE) { it.edgeLightSize }
             put(SettingsKeys.TEXT_SIZE) { it.textSize.name }
+            put(SettingsKeys.SILENT_PLAYERS) { it.silentPlayers }
         }
     }
 

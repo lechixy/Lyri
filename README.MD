@@ -1,9 +1,12 @@
 <p align="center">
-  <img width="65%" alt="Lyri banner" src=".github/assets/banner.webp">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.webp">
+    <img width="45%" alt="Lyri logo" src=".github/assets/banner.webp">
+  </picture>
 </p>
 
 <p align="center">
-  Lyrics that move with the music, for whatever you play 💜<br>
+  Lyrics that move with the music, for whatever you play 🩵<br>
   Native Material 3 design. Word by word, themed and animated. Built for phones and tablets.
 </p>
 
@@ -12,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF7FBE?style=flat-square" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-85CED1?style=flat-square" alt="License: MIT"></a>
   <a href="app/build.gradle.kts"><img src="https://img.shields.io/badge/Android-11%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 11 or newer"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/v/release/lechixy/Lyri?style=flat-square&amp;include_prereleases&amp;label=release" alt="Latest GitHub release, including prereleases"></a>
   <a href="https://github.com/lechixy/Lyri/releases"><img src="https://img.shields.io/github/downloads/lechixy/Lyri/total?style=flat-square" alt="GitHub downloads"></a>
@@ -40,7 +43,7 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Follow any music app:** Lyri picks up the playing song from the media controls of your music apps. Choose which apps it follows.
 - **Sing along word by word:** lyrics fill with the voice, backing vocals have their own line, and a second singer's lines stand on the other side.
 - **Watch words come alive:** more than 400 word themes in English and Turkish with their own colours, symbols, and letter motions.
-- **Fly through the tunnel:** a full-screen view where lyrics come toward you word by word.
+- **Fly through the tunnel:** a full-screen view where lyrics come toward you word by word. Or let each line build up in the middle as it is sung, as in edited videos.
 - **Put a record on:** tap the cover to turn it into a spinning record or a picture disc, whose needle follows the song.
 - **Light up the edges:** light around the screen swells with the words, as a blur, a stripe, or a wave. Set its strength and size right from the top bar.
 - **See the mood of the song:** rain on the glass, sparks, or snow behind songs whose words keep coming back to them.
@@ -50,7 +53,7 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Pick your lyrics sources:** Unison, lrc.red, and LRCLIB, in the order you like. If a song gets the wrong lyrics, choose others or shift their timing. You can also bring your own from a file or the clipboard, or time the lines yourself by tapping along and, if you like, share them on LRCLIB.
 - **Keep lyrics in view:** picture-in-picture, or a small card over other apps with its own Quick Settings tile. Four text sizes suit any distance.
 - **Put it on stage:** choose Lyri as your screen saver to see the cover, the clock, and large lyrics while the device charges.
-- **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture: choose its shape and background, and tap a word to freeze its effect at the moment you like. Or make a video of them in the recording screen: Lyri plays just those lines and saves the video to your gallery, with the song's sound if the music app allows it. It can be a clean picture, or Now Playing with its song details and controls but without the app's buttons; upright, landscape or square, on the song's background, black or a green screen. A home screen widget shows one favorite a day.
+- **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture: choose its shape and background, and tap a word to freeze its effect at the moment you like. Or make a video of them in the recording screen: Lyri plays just those lines and saves the video to your gallery, with the song's sound if you turn that on and the music app allows it (Spotify does not). It can be a clean picture, or Now Playing with its song details and controls but without the app's buttons; upright, landscape or square, on the song's background, black or a green screen. A home screen widget shows one favorite a day.
 - **Make the library yours:** edit themes, add your own words, and back them up to a file.
 - **Keep your setup:** settings, library, favorite lines, and per-song choices are saved to `Downloads/Lyri/lyri_settings.json` as they change, and can come back after a reinstall. You can choose another location, or import and export by hand.
 - **Enjoy native Material 3:** adaptive layouts for phones and tablets, light/dark/AMOLED themes, and dynamic colors on Android 12+.
@@ -74,8 +77,8 @@ Lyrics come from community services, so some songs have no lyrics or only line t
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src=".github/assets/tablet_1.webp" alt="tablet lyrics with two singers and romanized text" width="480"><br><strong>Two singers &amp; romanized lyrics</strong></td>
-    <td align="center" width="50%"><img src=".github/assets/tablet_2.webp" alt="tablet now playing page with song details" width="480"><br><strong>Lyrics next to the song</strong></td>
+    <td align="center" width="50%"><img src=".github/assets/tablet_1.webp" alt="tablet lyrics with two singers beside a spinning record" width="480"><br><strong>Lyrics beside a spinning record</strong></td>
+    <td align="center" width="50%"><img src=".github/assets/tablet_2.webp" alt="tablet tunnel view with song details" width="480"><br><strong>Tunnel view next to the song</strong></td>
   </tr>
 </table>
 
@@ -123,7 +126,7 @@ On Windows, use `gradlew.bat assembleDebug`. APKs are written to `app/build/outp
 
 - Lyri uses notification access only to reach the media controls of your music apps. It does not read the content of your notifications.
 - To find lyrics, Lyri sends the song's title and artist, and where the service takes them its album and length, to the lyrics sources that are switched on, and may ask [MusicBrainz](https://musicbrainz.org) for its songwriters. If your music app tells which song comes next, Lyri looks up its lyrics ahead of time in the same way.
-- Recorded videos stay on your device. For the song's sound Android asks for the microphone permission and, each time, whether the screen may be recorded; Lyri then uses neither the microphone nor the screen, only the sound other apps play as media.
+- Recorded videos stay on your device. If you turn on the song's sound, Android asks for the microphone permission and, each time, whether the screen may be recorded; Lyri then uses neither the microphone nor the screen, only the sound other apps play as media.
 - Translation is off until you turn it on. It then uses Google Translate through [ML Kit](https://developers.google.com/ml-kit/language/translation): languages are downloaded from Google and lyrics are translated on your device, but ML Kit sends Google technical data about the device and its use.
 - Lyrics you time yourself stay on your device. They are published on LRCLIB only when you choose to send them and confirm it.
 - Lyri downloads word themes from lechixy.dev and checks GitHub for new releases.
