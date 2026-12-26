@@ -41,7 +41,11 @@ import com.lechixy.lyri.data.playback.PlaybackControls
 import com.lechixy.lyri.data.playback.PlaybackOrigin
 import com.lechixy.lyri.data.settings.EdgeLight
 import com.lechixy.lyri.data.settings.EdgeLightColor
+import com.lechixy.lyri.data.favorites.FavoriteLine
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.longClick
 import com.lechixy.lyri.data.settings.LyriSettings
+import com.lechixy.lyri.data.settings.LyricTextSize
 import com.lechixy.lyri.data.tunnel.tunnelUnits
 import com.lechixy.lyri.theme.LyriTheme
 import java.io.File
@@ -96,6 +100,7 @@ class NowPlayingContentTest {
     /** Null: the page draws its own backdrop. */
     private var chrome: LyriChrome? = null
     private var commands = 0
+    private val liked = ArrayList<FavoriteLine>()
 
     /** [widthDp] by [heightDp] squeezed into the test window by a smaller density. */
     private fun show(widthDp: Int, heightDp: Int) {
@@ -106,7 +111,7 @@ class NowPlayingContentTest {
             CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
                 CompositionLocalProvider(LocalLyriChrome provides chrome) { LyriTheme(darkTheme = true) {
                     Box(Modifier.requiredSize(widthDp.dp, heightDp.dp).testTag("page")) {
-                        Box(Modifier.fillMaxSize()) { NowPlayingContent(state, settings, LyricsActions(onCommand = { commands++ })) {} }
+                        Box(Modifier.fillMaxSize()) { NowPlayingContent(state, settings, LyricsActions(onCommand = { commands++ }, onFavorite = { liked += it })) {} }
                     }
                 } }
             }
@@ -121,6 +126,84 @@ class NowPlayingContentTest {
     private fun capture(name: String) {
         val image = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
         File(context.getExternalFilesDir(null), "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Larger words fill more of the list and of the tunnel; pictures of each stay on the device. */
+    @Test fun lyricsGrowWithTheTextSize() {
+        val art = cover(0xFF1A3A8F.toInt(), 0xFF4DD0E1.toInt())
+        // Paused as a line ends, so that each size shows the same words sung.
+        state = NowPlayingUiState.Playing(song("Mavi", "Başka Biri", art, 5_880).copy(speed = 0f), lyrics())
+        show(1_280, 800)
+        fun bright(): Int {
+            val image = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            return (0 until image.height * 9 / 10 step 3).sumOf { y -> (0 until image.width step 3).count { x -> image.getPixel(x, y).let { minOf(it shr 16 and 255, it shr 8 and 255, it and 255) } > 190 } }
+        }
+        for (tunnel in listOf(false, true)) {
+            val sizes = LyricTextSize.entries.map { size ->
+                settings = LyriSettings(tunnel = tunnel, songInfo = false, edgeLight = EdgeLight.Off, textSize = size)
+                run(1_800)
+                capture("size-${if (tunnel) "tunnel" else "list"}-$size")
+                bright()
+            }
+            assertTrue("tunnel $tunnel: $sizes", sizes.last() > sizes.first() * 1.5)
+        }
+        settings = LyriSettings(tunnel = false, textSize = LyricTextSize.ExtraLarge)
+        run(1_500)
+        capture("size-details")
+    }
+
+    /** A long press picks a line, taps pick more, and the heart keeps them in the order they are sung. */
+    @Test fun linesArePickedAndKept() {
+        val art = cover(0xFFB3261E.toInt(), 0xFFFFB74D.toInt())
+        state = NowPlayingUiState.Playing(song("Mavi", "Başka Biri", art, 3_200).copy(speed = 0f), lyrics())
+        settings = LyriSettings(tunnel = false, edgeLight = EdgeLight.Off)
+        show(1_280, 800)
+        run(1_500)
+        fun line(index: Int) = compose.onNodeWithText(lines[index].text, substring = true, useUnmergedTree = true)
+        line(2).performTouchInput { longClick(androidx.compose.ui.geometry.Offset(40f, centerY)) }
+        run(400)
+        line(1).performTouchInput { click(androidx.compose.ui.geometry.Offset(40f, centerY)) }
+        run(500)
+        capture("picked")
+        compose.onNodeWithContentDescription(context.getString(R.string.favorite_add)).performClick()
+        run(100)
+        assertEquals(listOf(lines[1].text + "\n" + lines[2].text), liked.map { it.text })
+        compose.onNodeWithContentDescription(context.getString(R.string.action_share)).performClick()
+        run(1_500)
+        compose.onNodeWithText(context.getString(R.string.card_tall)).assertExists()
+    }
+
+    /** Translations stand under their lines and name Google Translate; pictures of the list and of plain lyrics stay on the device. */
+    @Test fun translationsStandUnderTheLines() {
+        val art = cover(0xFF1A3A8F.toInt(), 0xFF4DD0E1.toInt())
+        val meanings = mapOf(lines[0].text to "Nights are long, roads are dark", lines[3].text to "Sabah ışığına kadar seni seviyorum")
+        val playing = song("Mavi", "Başka Biri", art, 3_200).copy(speed = 0f)
+        settings = LyriSettings(tunnel = false, edgeLight = EdgeLight.Off)
+        state = NowPlayingUiState.Playing(playing, lyrics().copy(translated = meanings))
+        show(1_280, 800)
+        run(1_200)
+        for (meaning in meanings.values) compose.onNodeWithText(meaning, substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Google Translate", useUnmergedTree = true).assertExists()
+        capture("translated-list")
+        state = NowPlayingUiState.Playing(playing, LyricsUiState.Plain(lines.joinToString("\n") { it.text }, translated = meanings))
+        run(1_200)
+        compose.onNodeWithText(meanings.values.first(), useUnmergedTree = true).assertExists()
+        capture("translated-plain")
+    }
+
+    /** The pictures stay on the device. */
+    @Test fun cardsAreDrawn() {
+        val art = cover(0xFFB3261E.toInt(), 0xFFFFB74D.toInt()).asImageBitmap()
+        val timed = lyrics()
+        val rows = timed.rows.filterIsInstance<LyricRow.Line>()
+        val album = AlbumColors(androidx.compose.ui.graphics.Color(0xFFFFB74D), androidx.compose.ui.graphics.Color(0xFFFF8A80), androidx.compose.ui.graphics.Color(0xFFB3261E))
+        val long = LyricCardContent(rows, timed.themes, "Çok uzun bir şarkı adı ki satıra sığmasın diye yazıldı", "Melike Şahin", album, art)
+        val short = LyricCardContent(rows.take(1), timed.themes, "Mavi", "", album)
+        for ((name, content) in listOf("long" to long, "short" to short)) for (tall in listOf(false, true)) {
+            val card = lyricCard(content, tall)
+            assertEquals(if (tall) 1_920 else 1_080, card.height)
+            File(context.getExternalFilesDir(null), "card-$name-$tall.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 
     /** Every style lights the edge of the window, in the list and in the tunnel; pictures of each stay on the device. */

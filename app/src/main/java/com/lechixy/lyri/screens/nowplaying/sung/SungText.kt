@@ -23,6 +23,7 @@ import com.lechixy.lyri.screens.nowplaying.motion.SymbolPainter
 /**
  * One layer of lyrics as text that [frame] draws anew whenever something it reads changes. Taps on themed words go to
  * [onEffect] with the word's index in the model's effects; [onTap], when given, takes every tap instead, with -1 beside those words.
+ * [onLongPress] is for the whole text.
  */
 @Composable
 fun SungText(
@@ -33,12 +34,15 @@ fun SungText(
     frame: () -> SungFrame,
     modifier: Modifier = Modifier,
     onTap: ((effect: Int) -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
     onEffect: (Int) -> Unit = {},
 ) {
     val holder = remember(model, type) { LayoutHolder(model, type) }
     val painter = remember(symbols) { SungPainter(symbols) }
     val tap by rememberUpdatedState(onEffect)
     val anywhere by rememberUpdatedState(onTap)
+    val long by rememberUpdatedState(onLongPress)
+    val holds = onLongPress != null
     val resources = LocalResources.current
     val actions = remember(model, resources) {
         model.effects.mapIndexed { index, effect ->
@@ -48,8 +52,8 @@ fun SungText(
             }
         }
     }
-    val touch = if (model.effects.isEmpty() && onTap == null) Modifier else Modifier.pointerInput(holder) {
-        detectTapGestures { offset ->
+    val touch = if (model.effects.isEmpty() && onTap == null && !holds) Modifier else Modifier.pointerInput(holder, holds) {
+        detectTapGestures(onLongPress = if (holds) ({ long?.invoke() }) else null) { offset ->
             val effect = holder.layout?.effectAt(offset.x, offset.y) ?: -1
             anywhere?.invoke(effect) ?: if (effect >= 0) tap(effect) else Unit
         }

@@ -2,6 +2,7 @@ package com.lechixy.lyri.module
 
 import android.content.Context
 import androidx.room.Room
+import com.lechixy.lyri.data.favorites.FavoriteLines
 import com.lechixy.lyri.data.library.LibraryRepository
 import com.lechixy.lyri.data.lyrics.CreditsCache
 import com.lechixy.lyri.data.lyrics.LyriDatabase
@@ -36,6 +37,9 @@ object DatabaseModule {
 
     @Provides
     fun songChoices(choices: RoomSongChoices): SongChoices = choices
+
+    @Provides @Singleton
+    fun favoriteLines(database: LyriDatabase): FavoriteLines = FavoriteLines(database.favoriteLineDao())
 
     @Provides @Singleton
     fun library(database: LyriDatabase, json: Json): LibraryRepository = LibraryRepository(database.libraryDao(), json)

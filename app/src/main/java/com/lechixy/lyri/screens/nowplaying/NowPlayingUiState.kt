@@ -19,6 +19,8 @@ sealed interface LyricsUiState {
         val origin: LyricsOrigin = LyricsOrigin(),
         /** How lines in other scripts are read, by their text. */
         val romanized: Map<String, String> = emptyMap(),
+        /** What lines in another language mean, by their text. */
+        val translated: Map<String, String> = emptyMap(),
     ) : LyricsUiState
     /** Lyrics without timing; [emphasis] words are shown in their theme's colours, and [effects] in them play when tapped. */
     data class Plain(
@@ -29,6 +31,7 @@ sealed interface LyricsUiState {
         val writers: List<String>? = null,
         val origin: LyricsOrigin = LyricsOrigin(),
         val romanized: Map<String, String> = emptyMap(),
+        val translated: Map<String, String> = emptyMap(),
     ) : LyricsUiState
     data object Instrumental : LyricsUiState
     data object Missing : LyricsUiState

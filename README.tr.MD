@@ -43,10 +43,12 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm.
 - **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak.
 - **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler.
-- **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin.
-- **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde küçük bir kart.
+- **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi. Sen açana kadar kapalıdır.
+- **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin. Kendi sözlerini dosyadan veya panodan getirebilir, satırları şarkıya dokunarak kendin zamanlayabilir ve istersen LRCLIB'de paylaşabilirsin.
+- **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde, hızlı ayarlarda kendi kutucuğu olan küçük bir kart. Dört yazı boyutu her mesafeye uyar.
+- **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya albümün renklerinde bir resim olarak paylaş. Ana ekran widget'ı her gün bir favorini gösterir.
 - **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
-- **Düzenini koru:** ayarların, kütüphanen ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
+- **Düzenini koru:** ayarların, kütüphanen, favori satırların ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
 - **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.
 - **Dilini seç:** Türkçe ve İngilizce, sistem dilini takip etme seçeneğiyle.
 
@@ -94,9 +96,11 @@ Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `
 ## Gizlilik
 
 - Lyri bildirim erişimini yalnızca müzik uygulamalarının medya kontrollerine ulaşmak için kullanır. Bildirimlerinin içeriğini okumaz.
-- Söz bulmak için şarkının adını ve sanatçısını, servis alıyorsa albümünü ve süresini açık olan söz kaynaklarına gönderir; söz yazarları için [MusicBrainz](https://musicbrainz.org)'e sorabilir.
+- Söz bulmak için şarkının adını ve sanatçısını, servis alıyorsa albümünü ve süresini açık olan söz kaynaklarına gönderir; söz yazarları için [MusicBrainz](https://musicbrainz.org)'e sorabilir. Müzik uygulaman sıradaki şarkıyı bildiriyorsa onun sözlerini de aynı yolla önceden arar.
+- Çeviri sen açana kadar kapalıdır. Açınca [ML Kit](https://developers.google.com/ml-kit/language/translation) üzerinden [Google Translate](https://cloud.google.com/translate) kullanır: diller Google'dan iner ve sözler cihazında çevrilir, ama ML Kit cihaz ve kullanımıyla ilgili teknik verileri Google'a gönderir.
+- Kendin zamanladığın sözler cihazında kalır. Yalnızca sen göndermeyi seçip onaylarsan LRCLIB'de yayımlanır.
 - Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar.
-- Ayarların, kütüphanen ve bulunan sözler cihazında kalır. Otomatik yedek, İndirilenler klasöründe düz bir dosyadır; başka söz seçtiğin veya zamanını kaydırdığın şarkıları da içerir ve Android'in kendi yedeğine girebilir. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
+- Ayarların, kütüphanen, favori satırların ve bulunan sözler cihazında kalır. Otomatik yedek, İndirilenler klasöründe düz bir dosyadır; favori satırlarını ve başka söz seçtiğin veya zamanını kaydırdığın şarkıları içerir ve Android'in kendi yedeğine girebilir. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
 - Sözler sahiplerine aittir ve her şarkının altında adı yazan servisten gelir. Lyri bu servislerle veya herhangi bir müzik uygulamasıyla bağlantılı değildir.
 
 ## Katkıda bulunma

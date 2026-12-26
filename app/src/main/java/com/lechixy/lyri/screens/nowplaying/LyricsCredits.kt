@@ -44,7 +44,7 @@ import com.lechixy.lyri.screens.settings.MUSICBRAINZ_URL
 
 /** The end of the lyrics: who wrote them, once known, where they come from and how they are timed. It rises into place as it comes into view. */
 @Composable
-internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, timing: LyricsTiming, accent: Color, motion: Boolean, modifier: Modifier = Modifier) {
+internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, timing: LyricsTiming, accent: Color, motion: Boolean, modifier: Modifier = Modifier, translated: Boolean = false) {
     val content = LocalContentColor.current
     val shape = RoundedCornerShape(22.dp)
     val shown = remember { Animatable(if (motion) 0f else 1f) }
@@ -60,18 +60,21 @@ internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, timing:
             val names = remember { writers.orEmpty() }.let { writers ?: it }
             Credit(R.drawable.ic_nav_lyrics, stringResource(R.string.lyrics_writers), names.joinToString(), accent, origin.page?.takeIf { origin.writers.isNotEmpty() } ?: MUSICBRAINZ_URL)
         }
-        Credit(origin.provider.icon, stringResource(R.string.lyrics_source), origin.provider.label, accent, origin.page ?: origin.provider.url, timing)
+        if (origin.own) Credit(R.drawable.ic_person, stringResource(R.string.lyrics_source), stringResource(R.string.lyrics_own_source), accent, null, timing)
+        else Credit(origin.provider.icon, stringResource(R.string.lyrics_source), origin.provider.label, accent, origin.page ?: origin.provider.url, timing)
+        // Its terms ask for the name wherever a translation is shown.
+        if (translated) Credit(R.drawable.ic_translate, stringResource(R.string.lyrics_translation), "Google Translate", accent, "https://translate.google.com")
         origin.sharedBy?.let { Credit(R.drawable.ic_person, stringResource(R.string.lyrics_shared_by), it, accent, origin.sharerPage ?: origin.provider.url) }
     }
 }
 
-/** One thanks: what for, and to whom. A tap opens the [url] it is known from. */
+/** One thanks: what for, and to whom. A tap opens the [url] it is known from, if there is one. */
 @Composable
-private fun Credit(icon: Int, label: String, value: String, accent: Color, url: String, timing: LyricsTiming? = null) {
+private fun Credit(icon: Int, label: String, value: String, accent: Color, url: String?, timing: LyricsTiming? = null) {
     val links = LocalUriHandler.current
     val content = LocalContentColor.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { runCatching { links.openUri(url) } }.padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if (url == null) Modifier else Modifier.clickable { runCatching { links.openUri(url) } }).padding(10.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.18f), CircleShape), Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(20.dp), accent) }
@@ -80,6 +83,6 @@ private fun Credit(icon: Int, label: String, value: String, accent: Color, url: 
             Text(value, color = content, style = lyricTextStyle(17.sp, 680).copy(letterSpacing = 0.em, lineHeight = 1.3.em))
             if (timing != null) TimingLabel(timing, accent, lyricTextStyle(13.sp, 620).copy(letterSpacing = 0.em), Modifier.padding(top = 3.dp))
         }
-        Icon(painterResource(R.drawable.ic_arrow_forward), null, Modifier.size(18.dp), content.copy(alpha = 0.4f))
+        if (url != null) Icon(painterResource(R.drawable.ic_arrow_forward), null, Modifier.size(18.dp), content.copy(alpha = 0.4f))
     }
 }

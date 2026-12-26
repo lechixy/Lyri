@@ -2,6 +2,7 @@ package com.lechixy.lyri.data.settings
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.lechixy.lyri.data.favorites.FavoriteLine
 import com.lechixy.lyri.data.library.Customization
 import com.lechixy.lyri.data.library.UserKeyword
 import com.lechixy.lyri.data.lyrics.LyricLine
@@ -19,7 +20,9 @@ class SettingsBackupTest {
     private val library = Customization(keywords = listOf(UserKeyword("love", "canım")))
     private val songs = listOf(SavedSong("es|mustafa ceceli|", -250, 7, Lyrics.Timed(listOf(LyricLine("a", 0, 9)))))
 
-    private fun encode(preferences: Preferences) = SettingsBackup.encode(preferences, library, songs, "test")
+    private val favorites = listOf(FavoriteLine("T", "A", "bir\niki", 5, 1, 2, 3))
+
+    private fun encode(preferences: Preferences) = SettingsBackup.encode(preferences, library, songs, favorites, "test")
     private fun settings(text: String) = Json.parseToJsonElement(text).jsonObject.getValue("settings").jsonObject
 
     @Test fun everythingComesBack() {
@@ -33,6 +36,7 @@ class SettingsBackupTest {
         kept.asMap().forEach { (key, value) -> assertEquals(key.name, value, fresh.asMap()[key]) }
         assertEquals(library, backup.library)
         assertEquals(songs, backup.songs)
+        assertEquals(favorites, backup.favorites)
     }
 
     /** What belongs to this install stays out, and what the device decides does until the user has. */

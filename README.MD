@@ -43,10 +43,12 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Fly through the tunnel:** a full-screen view where lyrics come toward you word by word.
 - **Light up the edges:** light around the screen swells with the words, as a blur, a stripe, or a wave.
 - **Read other scripts:** romanized lyrics for Japanese, Chinese, Korean, Cyrillic, Greek, Arabic, and others.
-- **Pick your lyrics sources:** Unison, lrc.red, and LRCLIB, in the order you like. If a song gets the wrong lyrics, choose others or shift their timing.
-- **Keep lyrics in view:** picture-in-picture, or a small card over other apps.
+- **Understand the words:** a translation under each line, made on your device with Google Translate. Off until you turn it on.
+- **Pick your lyrics sources:** Unison, lrc.red, and LRCLIB, in the order you like. If a song gets the wrong lyrics, choose others or shift their timing. You can also bring your own from a file or the clipboard, or time the lines yourself by tapping along and, if you like, share them on LRCLIB.
+- **Keep lyrics in view:** picture-in-picture, or a small card over other apps with its own Quick Settings tile. Four text sizes suit any distance.
+- **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture in the album's colors. A home screen widget shows one favorite a day.
 - **Make the library yours:** edit themes, add your own words, and back them up to a file.
-- **Keep your setup:** settings, library, and per-song choices are saved to `Downloads/Lyri/lyri_settings.json` as they change, and can come back after a reinstall. You can choose another location, or import and export by hand.
+- **Keep your setup:** settings, library, favorite lines, and per-song choices are saved to `Downloads/Lyri/lyri_settings.json` as they change, and can come back after a reinstall. You can choose another location, or import and export by hand.
 - **Enjoy native Material 3:** adaptive layouts for phones and tablets, light/dark/AMOLED themes, and dynamic colors on Android 12+.
 - **Choose your language:** English and Turkish, with support for following the system language.
 
@@ -116,9 +118,11 @@ On Windows, use `gradlew.bat assembleDebug`. APKs are written to `app/build/outp
 ## Notices & privacy
 
 - Lyri uses notification access only to reach the media controls of your music apps. It does not read the content of your notifications.
-- To find lyrics, Lyri sends the song's title and artist, and where the service takes them its album and length, to the lyrics sources that are switched on, and may ask [MusicBrainz](https://musicbrainz.org) for its songwriters.
+- To find lyrics, Lyri sends the song's title and artist, and where the service takes them its album and length, to the lyrics sources that are switched on, and may ask [MusicBrainz](https://musicbrainz.org) for its songwriters. If your music app tells which song comes next, Lyri looks up its lyrics ahead of time in the same way.
+- Translation is off until you turn it on. It then uses Google Translate through [ML Kit](https://developers.google.com/ml-kit/language/translation): languages are downloaded from Google and lyrics are translated on your device, but ML Kit sends Google technical data about the device and its use.
+- Lyrics you time yourself stay on your device. They are published on LRCLIB only when you choose to send them and confirm it.
 - Lyri downloads word themes from lechixy.dev and checks GitHub for new releases.
-- Settings, your library, and found lyrics stay on your device. The automatic backup is a plain file in your Downloads folder; it lists the songs you chose other lyrics for or shifted, and Android's own backup may include it. Lyri has no account and no backend that collects your data.
+- Settings, your library, favorite lines, and found lyrics stay on your device. The automatic backup is a plain file in your Downloads folder; it lists your favorite lines and the songs you chose other lyrics for or shifted, and Android's own backup may include it. Lyri has no account and no backend that collects your data.
 - Lyrics belong to their owners and come from the services named under each song. Lyri is not affiliated with those services or with any music app.
 
 ## Contributing
@@ -167,6 +171,7 @@ Yes, under **Settings › Appearance**. Lyri also follows the system setting tha
 | [Dagger Hilt](https://dagger.dev/hilt/) & [KSP](https://github.com/google/ksp) | Dependency injection and code generation |
 | [OkHttp](https://github.com/square/okhttp) & [Coil](https://github.com/coil-kt/coil) | Network requests and images |
 | [Kuromoji](https://github.com/atilika/kuromoji) | Japanese readings for romanized lyrics |
+| [ML Kit](https://developers.google.com/ml-kit) | Language detection and translation with [Google Translate](https://cloud.google.com/translate) |
 | [kaml](https://github.com/charleskorn/kaml) & [Markwon](https://github.com/noties/Markwon) | YAML lyrics and release notes |
 
 Lyrics come from [Unison](https://unison.betterlyrics.org), [lrc.red](https://lrc.red), and [LRCLIB](https://lrclib.net). For exact versions, see [gradle/libs.versions.toml](gradle/libs.versions.toml). Dependencies retain their respective licenses.

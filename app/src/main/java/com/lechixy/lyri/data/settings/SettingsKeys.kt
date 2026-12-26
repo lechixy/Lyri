@@ -66,6 +66,9 @@ object SettingsKeys {
     val ROMANIZE = SettingKey(booleanPreferencesKey("lyrics_romanize"), true)
     val ROMANIZE_SCRIPTS = SettingKey(stringPreferencesKey("lyrics_romanize_scripts"), "Japanese,Chinese,Korean")
 
+    /** Whether lyrics in another language show what they mean. Off at first: it downloads the languages and tells Google that it is used. */
+    val TRANSLATE = SettingKey(booleanPreferencesKey("lyrics_translate"), false)
+
     /** Until the user chooses, the device decides; a screen that shows it passes that as the default. */
     val TUNNEL = SettingKey(booleanPreferencesKey("lyric_tunnel"), false, adaptive = true)
     val TUNNEL_SLOW = SettingKey(booleanPreferencesKey("lyric_tunnel_slow"), false, isExportable = false)
@@ -92,7 +95,7 @@ object SettingsKeys {
     val ALL_KEYS: List<SettingKey<*>> by lazy {
         listOf(
             IS_FIRST_RUN, LAST_USED_VERSION, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
-            SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
+            SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, TRANSLATE, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP,
             EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE,
         )

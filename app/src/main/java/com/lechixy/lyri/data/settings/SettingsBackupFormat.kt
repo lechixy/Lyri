@@ -2,6 +2,7 @@ package com.lechixy.lyri.data.settings
 
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import com.lechixy.lyri.data.favorites.FavoriteLine
 import com.lechixy.lyri.data.library.Customization
 import com.lechixy.lyri.data.lyrics.SavedSong
 import kotlinx.serialization.json.Json
@@ -18,8 +19,13 @@ import kotlinx.serialization.json.intOrNull
 /** A backup made for a version of the format that this app does not know. */
 class UnsupportedBackupVersion : IllegalArgumentException("Unsupported settings backup version")
 
-/** What a backup file holds: every setting worth keeping, the user's library, and what they set for single songs. */
-internal class SettingsBackup(private val settings: Map<SettingKey<*>, JsonElement>, val library: Customization?, val songs: List<SavedSong>) {
+/** What a backup file holds: every setting worth keeping, the user's library, what they set for single songs, and their favourite lines. */
+internal class SettingsBackup(
+    private val settings: Map<SettingKey<*>, JsonElement>,
+    val library: Customization?,
+    val songs: List<SavedSong>,
+    val favorites: List<FavoriteLine>,
+) {
     /** Writes the backed up settings, or throws without a change when one of them makes no sense. */
     fun writeTo(preferences: MutablePreferences) = settings.forEach { (setting, value) -> preferences.write(setting, value) }
 
@@ -42,7 +48,7 @@ internal class SettingsBackup(private val settings: Map<SettingKey<*>, JsonEleme
         private val json = Json { ignoreUnknownKeys = true }
         private val exportable = SettingsKeys.ALL_KEYS.filter { it.isExportable }
 
-        fun encode(preferences: Preferences, library: Customization, songs: List<SavedSong>, edition: String): String {
+        fun encode(preferences: Preferences, library: Customization, songs: List<SavedSong>, favorites: List<FavoriteLine>, edition: String): String {
             val values = exportable.filter { !it.adaptive || it.key in preferences }.associate { it.key.name to it.encode(preferences) }
             return json.encodeToString(
                 JsonObject(mapOf(
@@ -51,6 +57,7 @@ internal class SettingsBackup(private val settings: Map<SettingKey<*>, JsonEleme
                     "settings" to JsonObject(values),
                     "library" to json.encodeToJsonElement(library),
                     "songs" to json.encodeToJsonElement(songs),
+                    "favorites" to json.encodeToJsonElement(favorites),
                 )),
             )
         }
@@ -71,8 +78,9 @@ internal class SettingsBackup(private val settings: Map<SettingKey<*>, JsonEleme
             val settings = exportable.filter { it.key.name in values }.associateWith { values.getValue(it.key.name) }
             val library = root["library"]?.let { json.decodeFromJsonElement<Customization>(it) }
             val songs = root["songs"]?.let { json.decodeFromJsonElement<List<SavedSong>>(it) }
-            require(settings.isNotEmpty() || library != null || songs != null) { "No recognized backup data" }
-            return SettingsBackup(settings, library, songs.orEmpty())
+            val favorites = root["favorites"]?.let { json.decodeFromJsonElement<List<FavoriteLine>>(it) }
+            require(settings.isNotEmpty() || library != null || songs != null || favorites != null) { "No recognized backup data" }
+            return SettingsBackup(settings, library, songs.orEmpty(), favorites.orEmpty())
         }
     }
 }

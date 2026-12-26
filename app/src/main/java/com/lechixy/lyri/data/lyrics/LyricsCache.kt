@@ -9,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import com.lechixy.lyri.data.favorites.FavoriteLine
+import com.lechixy.lyri.data.favorites.FavoriteLineDao
 import com.lechixy.lyri.data.library.LibraryDao
 import com.lechixy.lyri.data.library.LibraryEntry
 import kotlinx.serialization.json.Json
@@ -33,13 +35,14 @@ interface LyricsDao {
 }
 
 @Database(
-    entities = [LyricsCacheEntity::class, SongChoiceEntity::class, LibraryEntry::class], version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [LyricsCacheEntity::class, SongChoiceEntity::class, LibraryEntry::class, FavoriteLine::class], version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class LyriDatabase : RoomDatabase() {
     abstract fun lyricsDao(): LyricsDao
     abstract fun songChoiceDao(): SongChoiceDao
     abstract fun libraryDao(): LibraryDao
+    abstract fun favoriteLineDao(): FavoriteLineDao
 }
 
 class RoomLyricsCache(private val dao: LyricsDao, private val json: Json) : LyricsCache {

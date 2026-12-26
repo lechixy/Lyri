@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.lechixy.lyri.R
+import com.lechixy.lyri.data.timing.TimingDraft
 import com.lechixy.lyri.data.lyrics.LyricLine
 import com.lechixy.lyri.data.lyrics.Lyrics
 import com.lechixy.lyri.data.lyrics.LyricsCandidate
@@ -178,6 +179,52 @@ class SongControlsTest {
         position = 70_000
         compose.waitForIdle()
         compose.onNodeWithText("1:10").assertIsDisplayed()
+    }
+
+    /** Sending to everyone takes a tap of its own and a yes. */
+    @Test fun linesAreTimedAndSentOnlyAfterAYes() {
+        val playing = song(0f, PlaybackControls(playPause = true, seek = true)).copy(album = "Album", positionMs = 5_000)
+        var state by mutableStateOf(TimingState(playing, TimingDraft(listOf("bir", "iki", "üç"))))
+        var published = 0
+        val actions = TimingActions(
+            onLine = { state = state.copy(draft = state.draft.line(it)) }, onUndo = { state = state.copy(draft = state.draft.undo()) },
+            onSave = { state = state.copy(saved = true) }, onPublish = { published++ },
+        )
+        compose.setContent { LyriTheme { TimingStudioDialog(state, playing, actions) } }
+        fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+        text(R.string.studio_tap).performClick()
+        text(R.string.studio_tap).performClick()
+        assertEquals(listOf(5_000L, 5_010L), state.draft.marks.map { it.atMs })
+        java.io.File(context.getExternalFilesDir(null), "studio.png").outputStream().use {
+            compose.onNode(androidx.compose.ui.test.isDialog()).captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        text(R.string.studio_undo).performClick()
+        text(R.string.studio_tap).performClick()
+        text(R.string.studio_tap).performClick()
+        text(R.string.studio_save).performClick()
+        text(R.string.studio_send).performClick()
+        text(R.string.action_cancel).performClick()
+        assertEquals(0, published)
+        text(R.string.studio_send).performClick()
+        text(R.string.studio_send_confirm).performClick()
+        assertEquals(1, published)
+    }
+
+    @Test fun ownLyricsAreWrittenAndCheckedBeforeUse() {
+        val state = LyricsSearchState(song(1f, PlaybackControls()), "T A", null, LyricsSearchResult.Found(emptyList()))
+        val given = ArrayList<String>()
+        compose.setContent { LyriTheme { LyricsSearchDialog(state, {}, {}, {}) { text -> given += text; text == "right" } } }
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_file)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_paste)).performClick()
+        val field = compose.onNode(androidx.compose.ui.test.hasSetTextAction())
+        field.performTextReplacement("nothing")
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_use)).performClick()
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_unread)).assertIsDisplayed()
+        field.performTextReplacement("right")
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_unread)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lyrics_own_use)).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("nothing", "right"), given)
     }
 
     @Test fun searchShowsAndPicksLyrics() {

@@ -77,6 +77,7 @@ import com.lechixy.lyri.screens.settings.LocalSettingsSplitPane
 
 private const val START = "start"
 private const val TRY = "try"
+private const val FAVORITES = "favorites"
 private const val THEME = "theme/{id}"
 
 /** The lyric themes: beside the open one on a wide window, or as a page of their own. */
@@ -110,7 +111,7 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
         val selected = if (wide && route == THEME) entry?.arguments?.getString("id") else null
         Row(Modifier.fillMaxSize()) {
             if (wide) {
-                ThemeList(viewModel, list, selected, onTry = null, { open("theme/$it") }, Modifier.width(380.dp).fillMaxHeight())
+                ThemeList(viewModel, list, selected, onTry = null, { open(FAVORITES) }, { open("theme/$it") }, Modifier.width(380.dp).fillMaxHeight())
                 VerticalDivider()
             }
             CompositionLocalProvider(LocalSettingsSplitPane provides wide) {
@@ -121,9 +122,10 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
                 ) {
                     composable(START) {
                         if (paneIsWide) TryPage(viewModel, back) { open("theme/$it") }
-                        else ThemeList(viewModel, list, null, onTry = { open(TRY) }, { open("theme/$it") }, Modifier.fillMaxSize())
+                        else ThemeList(viewModel, list, null, onTry = { open(TRY) }, { open(FAVORITES) }, { open("theme/$it") }, Modifier.fillMaxSize())
                     }
                     composable(TRY) { TryPage(viewModel, back) { open("theme/$it") } }
+                    composable(FAVORITES) { FavoritesPage(back) }
                     composable(THEME) { page ->
                         val themes by viewModel.themes.collectAsStateWithLifecycle()
                         val id = page.arguments?.getString("id")
@@ -142,7 +144,7 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
 @Composable
 private fun ThemeList(
     viewModel: LibraryViewModel, state: LazyListState, selected: String?,
-    onTry: (() -> Unit)?, onOpen: (String) -> Unit, modifier: Modifier,
+    onTry: (() -> Unit)?, onFavorites: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier,
 ) {
     val themes by viewModel.themes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -200,6 +202,9 @@ private fun ThemeList(
                 Modifier.widthIn(max = 840.dp).weight(1f), state,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (query.isEmpty() && current == null) item("favorites") {
+                    SettingAction(stringResource(R.string.favorites), onFavorites, description = stringResource(R.string.favorites_summary), icon = R.drawable.ic_heart_filled)
+                }
                 if (onTry != null && query.isEmpty() && current == null) item("try") {
                     SettingAction(stringResource(R.string.library_try), onTry, description = stringResource(R.string.library_try_summary), icon = R.drawable.ic_wand_stars)
                 }

@@ -90,6 +90,9 @@ import com.lechixy.lyri.components.LocalLyriChrome
 import com.lechixy.lyri.components.LyriChrome
 import com.lechixy.lyri.components.TopBarHeight
 import com.lechixy.lyri.components.belowTopBar
+import androidx.compose.ui.graphics.toArgb
+import com.lechixy.lyri.data.emphasis.ThemeStyle
+import com.lechixy.lyri.data.favorites.FavoriteLine
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.findLyricLine
 import com.lechixy.lyri.data.lyrics.lyricParticleSpeed
@@ -109,14 +112,15 @@ import kotlinx.coroutines.withContext
 private val ExpandedWidth = 840.dp
 
 @Composable
-fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), session: NowPlayingSession = hiltViewModel<NowPlayingViewModel>().session) {
+fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), page: NowPlayingViewModel = hiltViewModel()) {
+    val session = page.session
     val state by session.uiState.collectAsStateWithLifecycle()
     val preferences = settings.settings.collectAsStateWithLifecycle().value ?: LyriSettings()
     val search by session.search.collectAsStateWithLifecycle()
-    val actions = remember(settings, session) {
+    val actions = remember(settings, page) {
         LyricsActions(
             settings::setTunnel, settings::setTunnelSlow, settings::setTunnelBackdrop, settings::setStarSync, settings::setSongInfo,
-            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch,
+            session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite,
         )
     }
     // The small window shows its own lyrics over the page.
@@ -126,7 +130,14 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), session: Now
         onPauseOrDispose { }
     }
     NowPlayingContent(state, preferences, actions, onRetry = session::retry)
-    search?.let { AlbumTheme(rememberCover(it.song)?.album) { LyricsSearchDialog(it, session::search, session::chooseLyrics, session::closeSearch) } }
+    search?.let { AlbumTheme(rememberCover(it.song)?.album) { LyricsSearchDialog(it, session::search, session::chooseLyrics, session::closeSearch, page.studio::open.takeIf { (state as? NowPlayingUiState.Playing)?.lyrics?.words != null }, session::useOwnLyrics) } }
+    val timing by page.studio.state.collectAsStateWithLifecycle()
+    timing?.let { studio ->
+        val timingActions = remember(page) {
+            page.studio.run { TimingActions(::line, ::pause, ::retimeFrom, ::undo, ::save, ::publish, session::send, session::seekTo, ::close) }
+        }
+        AlbumTheme(rememberCover(studio.song)?.album) { TimingStudioDialog(studio, (state as? NowPlayingUiState.Playing)?.nowPlaying, timingActions) }
+    }
 }
 
 @Composable
@@ -173,6 +184,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse)
     val timing = remember(nowPlaying.songKey()) { mutableStateOf(false) }
 
+    var card by remember { mutableStateOf<LyricCardContent?>(null) }
     val sky = remember { TunnelSky() }
     val chrome = LocalLyriChrome.current
     val page = chrome ?: remember { LyriChrome() }
@@ -210,7 +222,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
         val insets = remember(safe) { ShrinkingInsets(safe, TopBarHeight) { 1 - full.value } }
         BoxWithConstraints(Modifier.fillMaxSize().doubleTapsFullscreen(page, tunnel).windowInsetsPadding(insets).dragsSong(reveal, !page.fullscreen, actions.onSongInfo)) {
             val wide = maxWidth >= ExpandedWidth
-            val card = rememberSongCard(nowPlaying, songIntro(settings.songIntro, settings.songInfo, page.fullscreen), reveal, settings.songInfo && !page.fullscreen, motion)
+            val songCard = rememberSongCard(nowPlaying, songIntro(settings.songIntro, settings.songInfo, page.fullscreen), reveal, settings.songInfo && !page.fullscreen, motion)
             // The cover keeps its size while full screen comes and goes.
             var coverSize by remember { mutableStateOf(0.dp) }
             // The cover makes room for the title, the progress and the controls under it; on a low window it stands beside the title.
@@ -257,7 +269,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                 },
                 lyrics = {
                     Box(Modifier.fillMaxSize()) {
-                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, Modifier.fillMaxSize())
+                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, album, { lines, themes, song -> card = LyricCardContent(lines, themes, song.title, song.artist, cover?.album ?: DefaultAlbumColors, cover?.image) }, Modifier.fillMaxSize())
                         // In the middle of the words: a list may be narrower than its place.
                         Box(if (tunnel) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                             PlaybackSign(nowPlaying, album, motion)
@@ -265,8 +277,9 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                     }
                 },
             )
-            SongCard(card, nowPlaying, cover?.image, accent, motion, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing))
+            SongCard(songCard, nowPlaying, cover?.image, accent, motion, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing))
         }
+        card?.let { LyricCardDialog(it) { card = null } }
     } }
 }
 
@@ -394,8 +407,11 @@ private fun LyricsStage(
     sky: TunnelSky,
     onRetry: () -> Unit,
     listWidth: Dp,
+    album: AlbumColors,
+    onShare: (List<LyricRow.Line>, Map<String, ThemeStyle>, NowPlaying) -> Unit,
     modifier: Modifier,
 ) {
+    val favorites by actions.favorites.collectAsStateWithLifecycle(emptySet())
     AnimatedContent(
         state, modifier.onGloballyPositioned { sky.stage = Rect(it.positionInRoot(), it.size.toSize()) },
         contentKey = { StageKey(it.nowPlaying.songKey(), it.lyrics::class) }, contentAlignment = Alignment.CenterStart, label = "lyrics",
@@ -420,7 +436,13 @@ private fun LyricsStage(
         ) {
             when (val lyrics = shown.lyrics) {
                 LyricsUiState.Loading -> if (!tunnel) LateSkeleton(motion)
-                is LyricsUiState.Timed -> TimedLyrics(lyrics, position, settings, tunnel, actions.onTunnelSlow, motion, accent, sky, Modifier.fillMaxSize(), listWidth, onSeek)
+                is LyricsUiState.Timed -> TimedLyrics(lyrics, position, settings, tunnel, actions.onTunnelSlow, motion, accent, sky, Modifier.fillMaxSize(), listWidth, onSeek) { lines, close ->
+                    val line = FavoriteLine(
+                        song.title, song.artist, lines.joinToString("\n") { it.line.text }, System.currentTimeMillis(),
+                        album.primary.toArgb(), album.secondary.toArgb(), album.tertiary.toArgb(),
+                    )
+                    PickedBar(lines.size, line.id in favorites, accent, { actions.onFavorite(line) }, { onShare(lines, lyrics.themes, song) }, close)
+                }
                 is LyricsUiState.Plain -> PlainLyrics(lyrics, accent, motion, settings.particles, Modifier.fillMaxSize())
                 LyricsUiState.Instrumental -> CenteredText(stringResource(R.string.lyrics_instrumental))
                 LyricsUiState.Missing -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
