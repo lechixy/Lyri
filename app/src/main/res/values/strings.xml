@@ -318,6 +318,11 @@
     <string name="record_span">In the song: %1$s – %2$s. If you add the sound to the video later, start it at %1$s.</string>
     <string name="record_start">Start</string>
     <string name="record_stop">End the recording</string>
+    <string name="record_look_page">Now Playing</string>
+    <string name="record_words">Lyrics</string>
+    <string name="record_words_tunnel">In the tunnel</string>
+    <string name="record_words_list">In a list</string>
+    <string name="record_controls">Playback controls</string>
     <string name="record_look_tunnel">Tunnel</string>
     <string name="record_look_lines">List</string>
     <string name="record_look_one">One line</string>

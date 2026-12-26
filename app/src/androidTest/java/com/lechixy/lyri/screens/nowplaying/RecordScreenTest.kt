@@ -93,7 +93,7 @@ class RecordScreenTest {
         onSeek = { asked += PlaybackCommand.SeekTo(it); song = song(it, song.speed) },
     )
 
-    private fun song(at: Long, speed: Float, controls: PlaybackControls = PlaybackControls(playPause = true, seek = true)) =
+    private fun song(at: Long, speed: Float, controls: PlaybackControls = PlaybackControls(playPause = true, seek = true, previous = true, next = true)) =
         NowPlaying(PlaybackOrigin.MediaSession("com.spotify.music"), "Gece Yolculuğu", "Başka Biri", "Album", 36_000, at, SystemClock.elapsedRealtime(), speed, null, art, controls = controls)
 
     private fun now() = song.positionAt(SystemClock.elapsedRealtime())
@@ -182,13 +182,23 @@ class RecordScreenTest {
         "green" to RecordOptions(RecordLook.Tunnel, ground = RecordGround.Green, mark = false),
     )
 
-    private fun made(vararg recordings: Pair<String, RecordOptions>) {
+    /** Now Playing without the app around it, upright and lying. */
+    @Test fun thePageItselfIsRecorded() = made(
+        "page-tunnel" to RecordOptions(RecordLook.Page, pageTunnel = true), "page-list" to RecordOptions(RecordLook.Page, pageTunnel = false, countdown = 0),
+        "page-wide" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide, countdown = 0),
+        "page-wide-list" to RecordOptions(RecordLook.Page, pageTunnel = false, controls = false, shape = RecordShape.Wide, countdown = 0),
+    )
+
+    /** A tablet's window is filled, though it is a little shorter than the picture. */
+    @Test fun thePageFillsATablet() = made("page-tablet" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide, countdown = 0), lying = 1_280 to 800)
+
+    private fun made(vararg recordings: Pair<String, RecordOptions>, lying: Pair<Int, Int> = 860 to 400) {
         var round by mutableStateOf(0)
         var wide by mutableStateOf(false)
         song = song(9_000, 0f)
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            val (widthDp, heightDp) = if (wide) 860 to 400 else 400 to 860
+            val (widthDp, heightDp) = if (wide) lying else 400 to 860
             val metrics = context.resources.displayMetrics
             val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
             // Without an activity to turn: that would start the test's page anew.

@@ -313,6 +313,11 @@
     <string name="record_span">Şarkıda: %1$s – %2$s. Sesi videoya sonradan eklersen %1$s konumundan başlat.</string>
     <string name="record_start">Başlat</string>
     <string name="record_stop">Kaydı bitir</string>
+    <string name="record_look_page">Şimdi Çalıyor</string>
+    <string name="record_words">Sözler</string>
+    <string name="record_words_tunnel">Tünelde</string>
+    <string name="record_words_list">Listede</string>
+    <string name="record_controls">Oynatma kontrolleri</string>
     <string name="record_look_tunnel">Tünel</string>
     <string name="record_look_lines">Liste</string>
     <string name="record_look_one">Tek satır</string>

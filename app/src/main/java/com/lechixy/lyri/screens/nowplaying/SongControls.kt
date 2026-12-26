@@ -55,28 +55,29 @@ private const val SONG_CHANGE_MS = 1_200L
 
 /**
  * Plays, pauses and skips in the app the music comes from, with the tools for the lyrics at both ends. The first of them
- * opens the lyrics' [timing] in a bubble. [timed] is false for lyrics without timing.
+ * opens the lyrics' [timing] in a bubble. [timed] is false for lyrics without timing. Without [tools] only the player's own three remain.
  */
 @Composable
 internal fun SongControls(
     nowPlaying: NowPlaying, timed: Boolean, offsetMs: Long, actions: LyricsActions, accent: Color, modifier: Modifier = Modifier,
-    timing: MutableState<Boolean> = remember(nowPlaying.songKey()) { mutableStateOf(false) },
+    timing: MutableState<Boolean> = remember(nowPlaying.songKey()) { mutableStateOf(false) }, tools: Boolean = true,
 ) {
     val motion = rememberMotionAllowed(particles = true)
     val open = timing.value && timed
-    Row(modifier.fillMaxWidth().height(ControlsHeight), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(ControlsHeight), if (tools) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         val controls = nowPlaying.controls
         val change = remember { SongChange() }
         fun skip(command: PlaybackCommand) { change.begins(); actions.onCommand(command) }
         // A skip pushes the play button along a little.
         val nudge = rememberStepMotion(motion, damping = 0.4f, stiffness = 420f)
-        Box {
+        if (tools) Box {
             TimingButton(open, timed, accent.takeIf { offsetMs != 0L }, accent, motion) { timing.value = it }
             TimingBubble(open, offsetMs, actions, accent, motion) { timing.value = false }
         }
         SkipButton(stringResource(R.string.control_previous), false, controls.previous, accent, motion) { nudge.push(-190f); skip(PlaybackCommand.Previous) }
         PlayButton(change.steady(nowPlaying.speed > 0f), controls.playPause, accent, motion, Modifier.graphicsLayer { translationX = nudge.value.dp.toPx() }) { change.ends(); actions.onCommand(it) }
         SkipButton(stringResource(R.string.control_next), true, controls.next, accent, motion) { nudge.push(190f); skip(PlaybackCommand.Next) }
+        if (!tools) return@Row
         val glance = rememberStepMotion(motion, damping = 0.35f, stiffness = 300f)
         ControlButton(
             R.drawable.ic_lyrics_search, stringResource(R.string.lyrics_search), { glance.push(260f); actions.onSearch() }, motion,

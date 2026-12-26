@@ -117,7 +117,8 @@ private const val STAYS_CLEAN_MS = 1_200L
 /** A song that has stood still for so long was paused by someone, or never started. */
 private const val GIVES_UP_MS = 4_000L
 
-internal enum class RecordLook { Tunnel, Lines, One, Record }
+/** [Page] is Now Playing itself: the song, its progress and its controls with the words, but nothing of the app around them. */
+internal enum class RecordLook { Page, Tunnel, Lines, One, Record }
 /** [ratio] is the picture's height for its width. */
 internal enum class RecordShape(val ratio: Float) { Tall(16 / 9f), Portrait(5 / 4f), Square(1f), Wide(9 / 16f) }
 /** The song's own backdrop, black, or a green that a video app can take out to put another video behind the words. */
@@ -143,10 +144,17 @@ internal data class RecordOptions(
     val guide: Boolean = true,
     val earlierMs: Long = 0,
     val laterMs: Long = 0,
+    /** Whether the words of [RecordLook.Page] fly in the tunnel. */
+    val pageTunnel: Boolean? = null,
+    /** Whether that page has its playback controls. */
+    val controls: Boolean = true,
 )
 
 /** Kept until the app ends, so that the next video starts out like the last one. */
 internal var lastRecordOptions = RecordOptions()
+/** The short side of a window that an upright or a lying picture may fill, for its long side. */
+private const val NEARLY = 0.7f
+private val RecordLook.showsSong get() = this == RecordLook.Record || this == RecordLook.Page
 private val ChromaGreen = Color(0xFF00B140)
 
 /** What the apps that show such videos lay over them, as shares of a 9:16 picture's width or height. */
@@ -183,8 +191,9 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
     val album = animatedAlbum(cover?.album ?: DefaultAlbumColors)
     var options by remember { mutableStateOf(lastRecordOptions.let { if (it.look == RecordLook.Tunnel && lyrics.tunnel.isEmpty()) it.copy(look = null) else it }.copy(earlierMs = 0, laterMs = 0)) }
     val look = options.look ?: if (settings.coverStyle != CoverStyle.Cover) RecordLook.Record else RecordLook.Lines
-    // The record has the cover in sight all the time.
-    val opens = options.opening && look != RecordLook.Record && cover != null
+    val pageTunnel = (options.pageTunnel ?: rememberTunnel(settings, motion)) && lyrics.tunnel.isNotEmpty()
+    // The record and the page have the cover in sight all the time.
+    val opens = options.opening && !look.showsSong && cover != null
     val span by rememberUpdatedState(take.inSong(state.offsetMs, nowPlaying.durationMs, (if (opens) OPENING_MS else BEFORE_MS) + options.earlierMs, AFTER_MS + options.laterMs))
     var phase by remember { mutableStateOf(RecordPhase.Ready) }
     var count by remember { mutableIntStateOf(0) }
@@ -239,8 +248,8 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
             val ready = phase == RecordPhase.Ready
             val ratio = options.shape.ratio
             val width = minOf(maxWidth, maxHeight / ratio)
-            // A window longer than the picture is filled all the same; what is cut off holds nothing that matters.
-            val fills = if (options.shape == RecordShape.Tall) maxHeight >= maxWidth * ratio else options.shape == RecordShape.Wide && maxHeight <= maxWidth * ratio
+            // A window longer than the picture, or a tablet's that is only a little shorter, is filled all the same; what is cut off holds nothing that matters.
+            val fills = if (options.shape == RecordShape.Tall) maxWidth <= maxHeight * NEARLY else options.shape == RecordShape.Wide && maxHeight <= maxWidth * NEARLY
             val lying = maxWidth > maxHeight
             // Beside the picture where there is room for it, else over its end, where the picture makes way if it can.
             val side = (maxWidth - width) / 2
@@ -249,7 +258,7 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
             val wideNow by animateDpAsState(if (fills) maxWidth else width, if (motion) spring(0.92f, 240f) else snap(), label = "width")
             val highNow by animateDpAsState(if (fills) maxHeight else width * ratio, if (motion) spring(0.92f, 240f) else snap(), label = "height")
             Box(Modifier.align(if (lying) BiasAlignment(away, 0f) else BiasAlignment(0f, away)).size(wideNow, highNow), Alignment.Center) {
-                Picture(state, lyrics, settings, options, look, take, span, opens && !ready, frameTime, cover, album, motion)
+                Picture(state, lyrics, settings, options, look, pageTunnel, take, span, opens && !ready, frameTime, cover, album, motion)
                 if (ready && options.guide && options.shape == RecordShape.Tall) CoveredGuide()
                 AnimatedVisibility(phase == RecordPhase.Counting && options.countdown > 0, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
                     AnimatedContent(
@@ -263,7 +272,7 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
             Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = if (recording) stringResource(R.string.record_stop) else null) { if (recording) stop() })
             val room = if (beside) minOf(side, 444.dp) else if (lying) maxWidth * 0.5f else 480.dp
             AnimatedVisibility(ready, Modifier.align(if (lying) Alignment.CenterEnd else Alignment.BottomCenter), fadeIn(tween(220)), fadeOut(tween(160))) {
-                Panel(options.copy(look = look), settings, lyrics.tunnel.isNotEmpty(), cover != null, span, album.primary, Modifier.widthIn(max = room).heightIn(max = if (lying) maxHeight else maxHeight * 0.6f), {
+                Panel(options.copy(look = look, pageTunnel = pageTunnel), settings, lyrics.tunnel.isNotEmpty(), cover != null, span, album.primary, Modifier.widthIn(max = room).heightIn(max = if (lying) maxHeight else maxHeight * 0.6f), {
                     options = it
                     lastRecordOptions = it
                 }, onClose) { phase = RecordPhase.Counting }
@@ -318,10 +327,19 @@ private fun Panel(
             Text(stringResource(R.string.record_hint), color = quiet, style = small)
             Choices {
                 fun choose(look: RecordLook) = onOptions(options.copy(look = look))
+                Choice(stringResource(R.string.record_look_page), options.look == RecordLook.Page, accent, icon = R.drawable.ic_song_info) { choose(RecordLook.Page) }
                 Choice(stringResource(R.string.record_look_tunnel), options.look == RecordLook.Tunnel, accent, tunnel, R.drawable.ic_tunnel) { choose(RecordLook.Tunnel) }
                 Choice(stringResource(R.string.record_look_lines), options.look == RecordLook.Lines, accent, icon = R.drawable.ic_timing_line) { choose(RecordLook.Lines) }
                 Choice(stringResource(R.string.record_look_one), options.look == RecordLook.One, accent, icon = R.drawable.ic_line_one) { choose(RecordLook.One) }
                 Choice(stringResource(R.string.cover_style_vinyl), options.look == RecordLook.Record, accent, icon = R.drawable.ic_record) { choose(RecordLook.Record) }
+            }
+            if (options.look == RecordLook.Page) {
+                BubbleTitle(R.string.record_words)
+                Choices {
+                    Choice(stringResource(R.string.record_words_tunnel), options.pageTunnel == true, accent, tunnel) { onOptions(options.copy(pageTunnel = true)) }
+                    Choice(stringResource(R.string.record_words_list), options.pageTunnel != true, accent) { onOptions(options.copy(pageTunnel = false)) }
+                }
+                SwitchRow(stringResource(R.string.record_controls), options.controls) { onOptions(options.copy(controls = it)) }
             }
             BubbleTitle(R.string.card_shape)
             Choices {
@@ -343,10 +361,10 @@ private fun Panel(
             BubbleTitle(R.string.record_countdown)
             Choices { for (from in listOf(0, 3, 5)) Choice(if (from == 0) stringResource(R.string.option_off) else "$from", options.countdown == from, accent) { onOptions(options.copy(countdown = from)) } }
             Column {
-                if (cover && options.look != RecordLook.Record) SwitchRow(stringResource(R.string.record_opening), options.opening) { onOptions(options.copy(opening = it)) }
+                if (cover && options.look?.showsSong != true) SwitchRow(stringResource(R.string.record_opening), options.opening) { onOptions(options.copy(opening = it)) }
                 if (options.ground != RecordGround.Green) SwitchRow(stringResource(R.string.record_camera), options.camera) { onOptions(options.copy(camera = it)) }
                 SwitchRow(stringResource(R.string.record_effects), options.effects) { onOptions(options.copy(effects = it)) }
-                if (options.look != RecordLook.Record) SwitchRow(stringResource(R.string.record_title), options.title) { onOptions(options.copy(title = it)) }
+                if (options.look?.showsSong != true) SwitchRow(stringResource(R.string.record_title), options.title) { onOptions(options.copy(title = it)) }
                 SwitchRow(stringResource(R.string.record_mark), options.mark) { onOptions(options.copy(mark = it)) }
                 if (options.shape == RecordShape.Tall) SwitchRow(stringResource(R.string.record_guide), options.guide) { onOptions(options.copy(guide = it)) }
             }
@@ -385,7 +403,7 @@ private fun Stepper(label: String, time: String, onLess: (() -> Unit)?, onMore: 
 /** The song in its [look]. All that matters stays inside a picture of the chosen shape in the middle of the box; with [opening] the cover comes first. */
 @Composable
 private fun Picture(
-    state: NowPlayingUiState.Playing, lyrics: LyricsUiState.Timed, settings: LyriSettings, options: RecordOptions, look: RecordLook,
+    state: NowPlayingUiState.Playing, lyrics: LyricsUiState.Timed, settings: LyriSettings, options: RecordOptions, look: RecordLook, pageTunnel: Boolean,
     take: Take, span: LongRange, opening: Boolean, frameTime: () -> Long, cover: Cover?, album: AlbumColors, motion: Boolean,
 ) = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
     val nowPlaying = state.nowPlaying
@@ -408,14 +426,19 @@ private fun Picture(
     val tunnelRoom = PaddingValues(
         (maxWidth - width) / 2 + width * flown[0], (maxHeight - height) / 2 + height * flown[1], (maxWidth - width) / 2 + width * flown[2], (maxHeight - height) / 2 + height * flown[3],
     )
+    val wide = maxWidth - start - end
+    val high = maxHeight - top - bottom
+    val pageRoom = PageRoom(options.shape == RecordShape.Wide, options.controls, wide, high)
     val stage = with(LocalDensity.current) {
+        if (look == RecordLook.Page) return@with pageRoom.words.translate(start, top).let { Rect(it.left.toPx(), it.top.toPx(), it.right.toPx(), it.bottom.toPx()) }
         val left = (maxWidth - width) / 2
         val head = (maxHeight - height) / 2
         Rect((left + width * flown[0]).toPx(), (head + height * flown[1]).toPx(), (left + width * (1 - flown[2])).toPx(), (head + height * (1 - flown[3])).toPx())
     }
     SideEffect { sky.stage = stage }
-    val tunnel = look == RecordLook.Tunnel
-    val edge = EdgeLightState(settings.edgeLightLook, bare = true, frameTime, pulse)
+    val tunnel = look == RecordLook.Tunnel || look == RecordLook.Page && pageTunnel
+    // On the page it is as quiet as beside the song's details everywhere.
+    val edge = EdgeLightState(settings.edgeLightLook, bare = look != RecordLook.Page, frameTime, pulse)
     val moves = options.camera && motion
     val near = Modifier.fillMaxSize().graphicsLayer {
         if (!moves) return@graphicsLayer
@@ -431,23 +454,31 @@ private fun Picture(
                 cover?.image, album.takeIf { cover != null }, tunnel, if (options.ground == RecordGround.Black) TunnelBackdrop.Amoled else settings.tunnelBackdrop, dark = true, motion, paused,
                 edge, mood.takeIf { settings.songMood },
             ) { if (paused) PAUSED_STARS else if (tunnel || !settings.starSync) 1.0 else starSpeed(lyrics.rows, position()) },
-            sky, near,
+            sky, camera = near,
         )
     }
     // How much of the cover still shows before the first word.
     val opens by animateFloatAsState(if (opening) 1f else 0f, tween(260), label = "opening")
     val before = { opens * ((take.startMs - position() - 120) / 480f).coerceIn(0f, 1f) }
     val particles = settings.particles && options.effects
-    val wide = maxWidth - start - end
-    val high = maxHeight - top - bottom
     Crossfade(look, Modifier.fillMaxSize().graphicsLayer {
         val covered = before()
         if (covered > 0f) alpha = 1 - covered
-        val beat = if (moves) 1 + 0.012f * pulse() else 1f
+        val beat = if (moves && look != RecordLook.Page) 1 + 0.012f * pulse() else 1f
         scaleX = beat * (1 - 0.06f * covered)
         scaleY = scaleX
     }, tween(420), label = "look") { shown ->
         Box(Modifier.fillMaxSize().padding(if (shown == RecordLook.Tunnel) tunnelRoom else PaddingValues(start, top, end, bottom))) { when (shown) {
+            RecordLook.Page -> {
+                val pulsing = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+                PagePicture(
+                    pageRoom, nowPlaying, settings, state.offsetMs, options.controls, frameTime, album.primary,
+                    cover = { radius, size -> Cover(cover?.image, radius, pulsing, Modifier.size(size).coverAura(album, !paused, motion, frameTime, pulse, pulsing::round)) },
+                ) { room ->
+                    if (pageTunnel) TunnelLyrics(lyrics.tunnel, lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize())
+                    else LyricsList(lyrics.rows, position, Modifier.fillMaxSize(), lyrics.themes, album.primary, motion, particles, room, romanized = lyrics.romanized, translated = lyrics.translated)
+                }
+            }
             RecordLook.Tunnel -> TunnelLyrics(lyrics.tunnel, lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize())
             RecordLook.Lines -> LyricsList(
                 lyrics.rows, position, Modifier.fillMaxSize(), lyrics.themes, album.primary, motion, particles, wide, romanized = lyrics.romanized, translated = lyrics.translated,
@@ -493,7 +524,7 @@ private fun Picture(
     }
     val head = listOfNotNull(
         stringResource(R.string.app_name).takeIf { options.mark },
-        listOfNotNull(nowPlaying.title, nowPlaying.artist?.takeIf { it.isNotBlank() }).joinToString(" \u2013 ").takeIf { options.title && look != RecordLook.Record },
+        listOfNotNull(nowPlaying.title, nowPlaying.artist?.takeIf { it.isNotBlank() }).joinToString(" \u2013 ").takeIf { options.title && !look.showsSong },
     )
     if (head.isNotEmpty()) Text(
         head.joinToString("  \u00B7  "), Modifier.padding(start = start, top = (top - 30.dp).coerceAtLeast(0.dp), end = end), LocalContentColor.current.copy(alpha = 0.72f),
