@@ -9,8 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,7 +51,7 @@ class LyriTopBarTest {
         var page by mutableStateOf(true)
         var brand = ""
         compose.setContent {
-            brand = LocalContext.current.getString(R.string.app_name_debug)
+            brand = stringResource(R.string.app_name_debug)
             LyriTopBar(actions = if (page) ({ Text("action") }) else null)
         }
         compose.onNodeWithText("action").assertIsDisplayed()

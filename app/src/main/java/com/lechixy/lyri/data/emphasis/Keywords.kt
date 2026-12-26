@@ -8,7 +8,7 @@ package com.lechixy.lyri.data.emphasis
 /** Vowels a suffix takes after [stem]: low (a/e) and high (ı/i/u/ü). */
 data class Harmony(val low: String, val high: String)
 
-private val frontHarmony = setOf("alkol", "haps", "hayal", "hayâl", "helal", "helâl", "kabr", "kalp", "kalb", "kristal", "saat", "vakt", "yar", "yâr")
+private val frontHarmony = setOf("alkol", "haps", "hayal", "hayâl", "helal", "helâl", "ihtimal", "kabr", "kalp", "kalb", "kristal", "saat", "vakt", "yar", "yâr")
 private val lastVowel = Regex("[aeıioöuüâîû](?=[^aeıioöuüâîû]*$)")
 private val frontVowel = Regex("[eiöüî]")
 private val roundVowel = Regex("[oöuüû]")

@@ -39,11 +39,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.lyrics.LyricsOrigin
+import com.lechixy.lyri.data.lyrics.LyricsTiming
 import com.lechixy.lyri.screens.settings.MUSICBRAINZ_URL
 
-/** The end of the lyrics: who wrote them, once known, and where they come from. It rises into place as it comes into view. */
+/** The end of the lyrics: who wrote them, once known, where they come from and how they are timed. It rises into place as it comes into view. */
 @Composable
-internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, accent: Color, motion: Boolean, modifier: Modifier = Modifier) {
+internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, timing: LyricsTiming, accent: Color, motion: Boolean, modifier: Modifier = Modifier) {
     val content = LocalContentColor.current
     val shape = RoundedCornerShape(22.dp)
     val shown = remember { Animatable(if (motion) 0f else 1f) }
@@ -59,14 +60,14 @@ internal fun LyricsCredits(writers: List<String>?, origin: LyricsOrigin, accent:
             val names = remember { writers.orEmpty() }.let { writers ?: it }
             Credit(R.drawable.ic_nav_lyrics, stringResource(R.string.lyrics_writers), names.joinToString(), accent, origin.page?.takeIf { origin.writers.isNotEmpty() } ?: MUSICBRAINZ_URL)
         }
-        Credit(R.drawable.ic_music_note, stringResource(R.string.lyrics_source), origin.provider.label, accent, origin.page ?: origin.provider.url)
+        Credit(origin.provider.icon, stringResource(R.string.lyrics_source), origin.provider.label, accent, origin.page ?: origin.provider.url, timing)
         origin.sharedBy?.let { Credit(R.drawable.ic_person, stringResource(R.string.lyrics_shared_by), it, accent, origin.sharerPage ?: origin.provider.url) }
     }
 }
 
 /** One thanks: what for, and to whom. A tap opens the [url] it is known from. */
 @Composable
-private fun Credit(icon: Int, label: String, value: String, accent: Color, url: String) {
+private fun Credit(icon: Int, label: String, value: String, accent: Color, url: String, timing: LyricsTiming? = null) {
     val links = LocalUriHandler.current
     val content = LocalContentColor.current
     Row(
@@ -77,6 +78,7 @@ private fun Credit(icon: Int, label: String, value: String, accent: Color, url: 
         Column(Modifier.weight(1f)) {
             Text(label, color = content.copy(alpha = 0.62f), style = lyricTextStyle(13.sp, 560).copy(letterSpacing = 0.em))
             Text(value, color = content, style = lyricTextStyle(17.sp, 680).copy(letterSpacing = 0.em, lineHeight = 1.3.em))
+            if (timing != null) TimingLabel(timing, accent, lyricTextStyle(13.sp, 620).copy(letterSpacing = 0.em), Modifier.padding(top = 3.dp))
         }
         Icon(painterResource(R.drawable.ic_arrow_forward), null, Modifier.size(18.dp), content.copy(alpha = 0.4f))
     }

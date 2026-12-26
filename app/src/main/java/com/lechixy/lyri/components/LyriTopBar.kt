@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lechixy.lyri.BuildConfig
 import com.lechixy.lyri.R
+import com.lechixy.lyri.screens.nowplaying.tinted
 import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.animatedAlbum
 
@@ -86,17 +87,23 @@ fun LyriTopBar(modifier: Modifier = Modifier, brand: AlbumColors? = null, action
     }
 }
 
+/** How wide and high a [BarButton] is. */
+val BarButtonSize = 44.dp
+
 /** A round action in the top bar. [pressed] is null for one that is not a switch; a switch that is on takes the [accent]. */
 @Composable
-fun BarButton(icon: Int, label: String, onClick: () -> Unit, pressed: Boolean? = null, accent: Color = Color.Unspecified) {
-    val state = pressed?.let { stringResource(if (it) R.string.state_on else R.string.state_off) }
+fun BarButton(icon: Int, label: String, onClick: () -> Unit, pressed: Boolean? = null, accent: Color = Color.Unspecified, enabled: Boolean = true) {
+    val state = pressed?.let { stringResource(if (it) R.string.option_on else R.string.option_off) }
     val dark = LocalLyriChrome.current?.dark == true
     val content = if (dark) Color.White else MaterialTheme.colorScheme.onSurface
-    val container by animateColorAsState(content.copy(alpha = if (pressed == true) 0.2f else 0.1f), label = "container")
-    val tint by animateColorAsState(if (pressed == true && accent.isSpecified) accent else content.copy(alpha = 0.86f), label = "icon")
+    // Beside a song all of them lean to its colour, those that are on the most.
+    val on = pressed == true
+    val face = if (accent.isSpecified) accent else content
+    val container by animateColorAsState(face.copy(alpha = if (on) 0.26f else 0.12f), label = "container")
+    val tint by animateColorAsState(if (on) face else if (dark && accent.isSpecified) tinted(accent) else content.copy(alpha = 0.86f), label = "icon")
     IconButton(
-        onClick, Modifier.size(44.dp).semantics { if (state != null) stateDescription = state },
-        colors = IconButtonDefaults.iconButtonColors(container, tint),
+        onClick, Modifier.size(BarButtonSize).semantics { if (state != null) stateDescription = state }, enabled,
+        colors = IconButtonDefaults.iconButtonColors(container, tint, content.copy(alpha = 0.06f), content.copy(alpha = 0.3f)),
     ) { Icon(painterResource(icon), label, Modifier.size(22.dp)) }
 }
 

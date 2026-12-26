@@ -5,6 +5,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +48,13 @@ private class Lrclib(private val client: LrclibClient, private val time: TimeSou
         is LrclibResponse.Failed -> LyricsResult.Failed("Lyrics request failed (${response.code})")
     }
 
+    override suspend fun search(text: String, track: TrackInfo): LyricsSearchResult = when (val response = client.search(text)) {
+        is LrclibResponse.Found -> withContext(Dispatchers.Default) { LyricsSearchResult.Found(response.payload.mapNotNull(::lyricsCandidate)) }
+        LrclibResponse.NotFound -> LyricsSearchResult.Found(emptyList())
+        is LrclibResponse.RateLimited -> LyricsSearchResult.RateLimited(retryDeadline(response.retryAfterHeader, time.currentTimeMillis()))
+        is LrclibResponse.Failed -> LyricsSearchResult.Failed
+    }
+
     private fun duration(payload: JsonObject, track: TrackInfo): Long {
         val seconds = (payload["duration"] as? JsonPrimitive)?.doubleOrNull
         return when {
@@ -61,7 +70,7 @@ private class Lrclib(private val client: LrclibClient, private val time: TimeSou
  * the provider highest in the user's list. A provider that says it has had enough requests is left alone until then.
  */
 class LyricsRepository(
-    private val client: LrclibClient,
+    client: LrclibClient,
     private val cache: LyricsCache,
     private val time: TimeSource,
     others: List<LyricsProvider> = emptyList(),
@@ -135,25 +144,47 @@ class LyricsRepository(
         return result
     }
 
-    override suspend fun search(text: String, track: TrackInfo): LyricsSearchResult {
-        val now = time.currentTimeMillis()
-        retryAfter[LyricsProviderId.Lrclib]?.takeIf { now < it }?.let { return LyricsSearchResult.RateLimited(it) }
-        val response = try {
-            client.search(text)
-        } catch (_: IOException) {
-            return LyricsSearchResult.Failed
-        }
-        return when (response) {
-            is LrclibResponse.Found -> LyricsSearchResult.Found(
-                withContext(Dispatchers.Default) { response.payload.mapNotNull(::lyricsCandidate).bestFor(track) },
-            )
-            LrclibResponse.NotFound -> LyricsSearchResult.Found(emptyList())
-            is LrclibResponse.RateLimited -> retryDeadline(response.retryAfterHeader, now).let {
-                retryAfter.merge(LyricsProviderId.Lrclib, it, ::maxOf)
-                LyricsSearchResult.RateLimited(it)
+    /** Asks the user's providers all at once; one that fails or takes too long only leaves its songs out. */
+    override suspend fun search(text: String, track: TrackInfo): LyricsSearchResult = coroutineScope {
+        val asked = preferences.first().asked.mapNotNull { providers[it] }
+        val results = asked.map { provider -> async { provider.id to searchIn(provider, text, track) } }.awaitAll()
+        val found = results.mapNotNull { it.second as? LyricsSearchResult.Found }
+        val limits = results.mapNotNull { it.second as? LyricsSearchResult.RateLimited }
+        when {
+            found.isNotEmpty() -> withContext(Dispatchers.Default) {
+                LyricsSearchResult.Found(
+                    found.flatMap { it.candidates }.distinctBy { it.id }.bestFor(track), results.filter { it.second !is LyricsSearchResult.Found }.map { it.first },
+                )
             }
-            is LrclibResponse.Failed -> LyricsSearchResult.Failed
+            limits.isNotEmpty() -> LyricsSearchResult.RateLimited(limits.minOf { it.retryAt })
+            else -> LyricsSearchResult.Failed
         }
+    }
+
+    private suspend fun searchIn(provider: LyricsProvider, text: String, track: TrackInfo): LyricsSearchResult {
+        val now = time.currentTimeMillis()
+        retryAfter[provider.id]?.takeIf { now < it }?.let { return LyricsSearchResult.RateLimited(it) }
+        val result = try {
+            withTimeoutOrNull(SEARCH_WAIT_MS) { provider.search(text, track) } ?: LyricsSearchResult.Failed
+        } catch (_: IOException) {
+            LyricsSearchResult.Failed
+        }
+        if (result is LyricsSearchResult.RateLimited) retryAfter.merge(provider.id, result.retryAt, ::maxOf)
+        return result
+    }
+
+    override suspend fun load(candidate: LyricsCandidate): Lyrics? {
+        candidate.lyrics?.let { return it }
+        val provider = providers[candidate.provider] ?: return null
+        val now = time.currentTimeMillis()
+        if (retryAfter[provider.id]?.let { now < it } == true) return null
+        val result = try {
+            provider.load(candidate)
+        } catch (_: IOException) {
+            return null
+        }
+        if (result is LyricsResult.RateLimited) retryAfter.merge(provider.id, result.retryAt, ::maxOf)
+        return (result as? LyricsResult.Loaded)?.lyrics?.takeIf { it != Lyrics.Missing }
     }
 
     private suspend fun cachedOrNull(key: String): CachedLyrics? = try {
@@ -172,6 +203,8 @@ class LyricsRepository(
         const val MIN_RETRY_MS = 5_000L
         /** How long lyrics wait for better ones once there is something to show. */
         const val BETTER_WAIT_MS = 2_500L
+        /** How long a search waits for a provider while the others may have answered. */
+        const val SEARCH_WAIT_MS = 8_000L
         /** The least [grade] that is worth showing while others still look. */
         private const val SHOWABLE = 2
     }

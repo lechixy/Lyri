@@ -1,5 +1,8 @@
 package com.lechixy.lyri.screens.settings
 
+import androidx.compose.runtime.rememberCoroutineScope
+import com.lechixy.lyri.data.settings.LocalSettingsRepository
+import kotlinx.coroutines.launch
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +42,10 @@ import com.lechixy.lyri.components.settings.SettingsExpander
 import com.lechixy.lyri.components.settings.SettingsTopBar
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.romanize.WritingSystem
+import com.lechixy.lyri.data.settings.EdgeLight
+import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.LyriSettings
+import com.lechixy.lyri.data.settings.LyricTextSize
 import com.lechixy.lyri.data.settings.SettingsKeys
 import com.lechixy.lyri.data.settings.SongIntro
 import com.lechixy.lyri.data.settings.ThemeMode
@@ -80,9 +86,29 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
     val general = SettingsDestinations.GENERAL
     val source = SettingsDestinations.SOURCE
     val appearance = SettingsDestinations.APPEARANCE
+    val backup = LocalSettingsBackupActions.current
     return listOfNotNull(
         SettingsEntry("language", R.string.settings_app_language, null, general, R.string.settings_group_language) { LanguageSetting() },
         SettingsEntry("access", R.string.settings_access, R.string.permission_body, general, R.string.settings_access) { AccessSetting(viewModel) },
+        SettingsEntry("backup-location", R.string.settings_backup_location, null, general, R.string.settings_group_backup) {
+            SettingAction(
+                stringResource(R.string.settings_backup_location), { backup?.chooseAutomaticLocation?.invoke() },
+                description = if (backup?.customLocationSelected == true) stringResource(R.string.settings_backup_location_custom_summary) else backup?.defaultPath,
+                icon = R.drawable.ic_folder, enabled = backup?.enabled == true,
+            )
+        },
+        SettingsEntry("import-settings", R.string.settings_backup_import, R.string.settings_backup_import_description, general, R.string.settings_group_backup) {
+            SettingAction(
+                stringResource(R.string.settings_backup_import), { backup?.importSettings?.invoke() },
+                description = stringResource(R.string.settings_backup_import_description), icon = R.drawable.ic_download, enabled = backup?.enabled == true,
+            )
+        },
+        SettingsEntry("export-settings", R.string.settings_backup_export, R.string.settings_backup_export_description, general, R.string.settings_group_backup) {
+            SettingAction(
+                stringResource(R.string.settings_backup_export), { backup?.exportSettings?.invoke() },
+                description = stringResource(R.string.settings_backup_export_description), icon = R.drawable.ic_upload, enabled = backup?.enabled == true,
+            )
+        },
         SettingsEntry("tour", R.string.settings_tour, R.string.settings_tour_summary, general, R.string.settings_group_help) {
             SettingAction(
                 stringResource(R.string.settings_tour), viewModel::restartOnboarding,
@@ -123,6 +149,13 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
                 description = stringResource(R.string.settings_dynamic_color_summary), icon = R.drawable.ic_palette,
             )
         }.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+        SettingsEntry("text-size", R.string.settings_text_size, R.string.settings_text_size_summary, appearance, R.string.settings_lyrics_section,
+            searchTerms = LyricTextSize.entries.map { it.label }) {
+            SettingDropdown(
+                SettingsKeys.TEXT_SIZE, stringResource(R.string.settings_text_size), description = stringResource(R.string.settings_text_size_summary),
+                options = LyricTextSize.entries.map { it.name to stringResource(it.label) }, icon = R.drawable.ic_text_size,
+            )
+        },
         SettingsEntry("particles", R.string.settings_particles, R.string.settings_particles_summary, appearance, R.string.settings_lyrics_section) {
             SettingSwitch(
                 SettingsKeys.PARTICLES, stringResource(R.string.settings_particles),
@@ -135,6 +168,8 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
                 description = stringResource(R.string.settings_star_sync_summary), icon = R.drawable.ic_star_sync,
             )
         },
+        SettingsEntry("edge-light", R.string.settings_edge_light, R.string.settings_edge_light_summary, appearance, R.string.settings_lyrics_section,
+            searchTerms = listOf(R.string.settings_edge_light_color) + EdgeLight.entries.map { it.label }) { EdgeLightSetting(viewModel) },
         SettingsEntry("romanized", R.string.settings_romanized, R.string.settings_romanized_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = WritingSystem.entries.map { it.label }) { RomanizedSetting() },
         SettingsEntry("song-intro", R.string.settings_song_intro, R.string.settings_song_intro_summary, appearance, R.string.settings_lyrics_section,
@@ -165,7 +200,26 @@ private val SongIntro.label: Int get() = when (this) {
     SongIntro.Automatic -> R.string.song_intro_automatic
     SongIntro.Details -> R.string.song_intro_details
     SongIntro.Card -> R.string.song_intro_card
-    SongIntro.Off -> R.string.state_off
+    SongIntro.Off -> R.string.option_off
+}
+
+private val LyricTextSize.label: Int get() = when (this) {
+    LyricTextSize.Small -> R.string.text_size_small
+    LyricTextSize.Normal -> R.string.text_size_normal
+    LyricTextSize.Large -> R.string.text_size_large
+    LyricTextSize.ExtraLarge -> R.string.text_size_extra_large
+}
+
+private val EdgeLight.label: Int get() = when (this) {
+    EdgeLight.Blurred -> R.string.edge_light_blurred
+    EdgeLight.Stripe -> R.string.edge_light_stripe
+    EdgeLight.Wave -> R.string.edge_light_wave
+    EdgeLight.Off -> R.string.option_off
+}
+
+private val EdgeLightColor.label: Int get() = when (this) {
+    EdgeLightColor.Album -> R.string.edge_light_album
+    EdgeLightColor.White -> R.string.edge_light_white
 }
 
 private val ThemeMode.label: Int get() = when (this) {
@@ -185,9 +239,14 @@ private fun LanguageSetting() {
         language = LanguageUtils.getCurrentAppLanguage(context)
         onPauseOrDispose { }
     }
-    val change = { tag: String ->
+    val repository = LocalSettingsRepository.current
+    val scope = rememberCoroutineScope()
+    val change: (String) -> Unit = { tag ->
         language = tag
-        LanguageUtils.updateAppLocale(context, tag)
+        scope.launch {
+            repository.set(SettingsKeys.APP_LANGUAGE, tag)
+            LanguageUtils.updateAppLocale(context, tag)
+        }
     }
     SettingDropdown(
         title = stringResource(R.string.settings_app_language),
@@ -242,6 +301,29 @@ private fun CreditSetting(title: Int, description: Int, url: String) {
         title = stringResource(title), description = stringResource(description), icon = R.drawable.ic_music_note,
         onClick = { runCatching { uriHandler.openUri(url) } },
     )
+}
+
+@Composable
+private fun EdgeLightSetting(viewModel: SettingsViewModel) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    SettingsExpander(
+        title = stringResource(R.string.settings_edge_light),
+        description = stringResource(R.string.settings_edge_light_summary),
+        icon = R.drawable.ic_edge_light,
+        initiallyExpanded = true,
+    ) {
+        SettingDropdown(
+            SettingsKeys.EDGE_LIGHT, stringResource(R.string.settings_edge_light_style),
+            options = EdgeLight.entries.map { it.name to stringResource(it.label) },
+            icon = R.drawable.ic_wand_stars,
+        )
+        SettingDropdown(
+            SettingsKeys.EDGE_LIGHT_COLOR, stringResource(R.string.settings_edge_light_color),
+            options = EdgeLightColor.entries.map { it.name to stringResource(it.label) },
+            icon = R.drawable.ic_palette,
+            enabled = settings?.edgeLight != EdgeLight.Off,
+        )
+    }
 }
 
 @Composable

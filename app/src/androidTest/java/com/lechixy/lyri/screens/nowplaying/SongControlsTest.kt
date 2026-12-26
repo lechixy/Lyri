@@ -8,7 +8,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -24,6 +28,8 @@ import com.lechixy.lyri.R
 import com.lechixy.lyri.data.lyrics.LyricLine
 import com.lechixy.lyri.data.lyrics.Lyrics
 import com.lechixy.lyri.data.lyrics.LyricsCandidate
+import com.lechixy.lyri.data.lyrics.LyricsProviderId
+import com.lechixy.lyri.data.lyrics.LyricsTiming
 import com.lechixy.lyri.data.lyrics.LyricsSearchResult
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackCommand
@@ -31,6 +37,7 @@ import com.lechixy.lyri.data.playback.PlaybackControls
 import com.lechixy.lyri.data.playback.PlaybackOrigin
 import com.lechixy.lyri.theme.LyriTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -67,18 +74,81 @@ class SongControlsTest {
         compose.waitForIdle()
         assertEquals(200L, offset)
         compose.onNodeWithText(context.getString(R.string.lyrics_timing_value, timingText(200))).assertIsDisplayed()
+        // While it is held the number never comes to rest, so nothing may wait for that.
+        compose.mainClock.autoAdvance = false
         label(R.string.lyrics_timing_earlier).performTouchInput { down(center); advanceEventTime(1_000) }
         compose.mainClock.advanceTimeBy(1_000)
         val held = offset
         assertTrue("$held", held <= -200L)
         label(R.string.lyrics_timing_earlier).performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(100)
+        compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertTrue("$held then $offset", held - offset <= 100)
         label(R.string.lyrics_timing_reset).performClick()
         compose.waitForIdle()
         assertEquals(0L, offset)
-        label(R.string.lyrics_timing_done).performClick()
-        label(R.string.lyrics_timing).assertIsDisplayed()
+        // Nothing is left to take back.
+        label(R.string.lyrics_timing_reset).assertDoesNotExist()
+    }
+
+    /** The timing opens in a bubble that leaves the controls in sight; the same button closes it. */
+    @Test fun timingOpensInABubble() {
+        compose.setContent { LyriTheme { SongControls(song(1f, PlaybackControls(playPause = true)), true, offset, actions, Color.Red, Modifier.width(ControlsWidth)) } }
+        val button = label(R.string.lyrics_timing)
+        button.assertIsOff()
+        label(R.string.lyrics_timing_later).assertDoesNotExist()
+        button.performClick()
+        button.assertIsOn()
+        // The bubble is a window of its own, so only places on the screen compare.
+        val controls = label(R.string.control_pause).assertIsDisplayed().fetchSemanticsNode()
+        val steps = label(R.string.lyrics_timing_later).assertIsDisplayed().fetchSemanticsNode()
+        assertTrue("${steps.positionOnScreen} under ${controls.positionOnScreen}", steps.positionOnScreen.y >= controls.positionOnScreen.y + controls.size.height)
+        button.performClick()
+        button.assertIsOff()
+        label(R.string.lyrics_timing_later).assertDoesNotExist()
+        label(R.string.control_pause).assertIsDisplayed()
+    }
+
+    /** Players stop for a moment between two songs; the button shows a stop only if it lasts, but the user's own at once. */
+    @Test fun aSkipDoesNotFlashPlay() {
+        val controls = PlaybackControls(playPause = true, next = true)
+        var song by mutableStateOf(song(1f, controls))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { LyriTheme { SongControls(song, true, offset, actions, Color.Red, Modifier.width(ControlsWidth)) } }
+        compose.mainClock.advanceTimeBy(100)
+        label(R.string.control_next).performClick()
+        compose.mainClock.advanceTimeBy(100)
+        song = song.copy(speed = 0f)
+        compose.mainClock.advanceTimeBy(300)
+        label(R.string.control_pause).assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(1_500)
+        label(R.string.control_play).assertIsDisplayed()
+        song = song.copy(speed = 1f)
+        compose.mainClock.advanceTimeBy(100)
+        label(R.string.control_pause).assertIsDisplayed()
+        song = song.copy(speed = 0f)
+        compose.mainClock.advanceTimeBy(100)
+        label(R.string.control_play).assertIsDisplayed()
+    }
+
+    /** However fast it is tapped, the icon comes to rest in the middle of its button. */
+    @Test fun skipIconComesToRest() {
+        val controls = PlaybackControls(next = true, previous = true)
+        compose.setContent { LyriTheme(darkTheme = true) { SongControls(song(1f, controls), true, offset, actions, Color.Red, Modifier.width(ControlsWidth)) } }
+        fun look() = label(R.string.control_next).captureToImage().asAndroidBitmap()
+        val before = look()
+        compose.mainClock.autoAdvance = false
+        label(R.string.control_next).performClick()
+        compose.mainClock.advanceTimeBy(120)
+        assertFalse(look().sameAs(before))
+        repeat(2) { label(R.string.control_next).performClick() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        // The system draws the ripple on its own clock.
+        Thread.sleep(900)
+        assertTrue(look().sameAs(before))
+        assertEquals(List(3) { PlaybackCommand.Next }, sent)
     }
 
     @Test fun barSeeksWhereTheFingerLeavesIt() {
@@ -124,6 +194,15 @@ class SongControlsTest {
         compose.waitForIdle()
         assertEquals(listOf("Türkan"), searched)
         assertEquals(listOf(found, null), chosen.toList())
+        // Each says where it is from and how it is timed.
+        compose.onNodeWithText("LRCLIB").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lyrics_mode_line)).assertIsDisplayed()
+        val far = LyricsCandidate(-3, "Other", "A", null, 0, null, LyricsProviderId.Unison, LyricsTiming.Word)
+        state = state.copy(result = LyricsSearchResult.Found(listOf(found, far), listOf(LyricsProviderId.LrcRed)), failedId = -3)
+        compose.onNodeWithText("Unison").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lyrics_mode_word)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lyrics_search_load_failed)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lyrics_search_silent, "lrc.red")).assertIsDisplayed()
         state = state.copy(result = LyricsSearchResult.Found(emptyList()))
         compose.onNodeWithText(context.getString(R.string.lyrics_search_empty)).assertIsDisplayed()
     }

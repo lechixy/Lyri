@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -125,7 +126,7 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), session: Now
         onPauseOrDispose { }
     }
     NowPlayingContent(state, preferences, actions, onRetry = session::retry)
-    search?.let { LyricsSearchDialog(it, session::search, session::chooseLyrics, session::closeSearch) }
+    search?.let { AlbumTheme(rememberCover(it.song)?.album) { LyricsSearchDialog(it, session::search, session::chooseLyrics, session::closeSearch) } }
 }
 
 @Composable
@@ -137,7 +138,7 @@ internal fun NowPlayingContent(state: NowPlayingUiState, settings: LyriSettings,
         when (current) {
             NowPlayingUiState.NoPermission -> PermissionState()
             NowPlayingUiState.Idle -> MessageState(stringResource(R.string.now_playing_idle))
-            is NowPlayingUiState.Playing -> PlayingContent(current, settings, actions, onRetry)
+            is NowPlayingUiState.Playing -> CompositionLocalProvider(LocalLyricScale provides settings.textSize.scale) { PlayingContent(current, settings, actions, onRetry) }
         }
     }
 }
@@ -166,10 +167,17 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     // Without a cover on a light theme the site's pale accents would vanish.
     val accent = if (dark) album.primary else MaterialTheme.colorScheme.primary
 
+    val words = remember(state.lyrics) { (state.lyrics as? LyricsUiState.Timed)?.let { wordStarts(it.rows) } ?: longArrayOf() }
+    val playing = nowPlaying.speed > 0f
+    val pulse = { wordPulse(words, positionProvider() - state.offsetMs) }
+    val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse)
+    val timing = remember(nowPlaying.songKey()) { mutableStateOf(false) }
+
     val sky = remember { TunnelSky() }
     val chrome = LocalLyriChrome.current
     val page = chrome ?: remember { LyriChrome() }
-    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f) {
+    val edge = EdgeLightState(settings.edgeLight, settings.edgeLightColor, !settings.songInfo || page.fullscreen, frameTime, pulse)
+    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge) {
         val rows = (state.lyrics as? LyricsUiState.Timed)?.rows
         if (nowPlaying.speed == 0f) PAUSED_STARS
         else if (rows == null || tunnel || !settings.starSync) 1.0 else starSpeed(rows, positionProvider() - state.offsetMs)
@@ -192,7 +200,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     }
     BackHandler(page.fullscreen) { page.fullscreen = false }
 
-    CompositionLocalProvider(LocalContentColor provides content) {
+    AlbumTheme(album.takeIf { dark }, onBackdrop = cover != null || tunnel) { CompositionLocalProvider(LocalContentColor provides content) {
         if (chrome == null) NowPlayingBackdrop(backdrop.value, sky)
         // One share drives everything that full screen moves: the insets, the song and the room for the words.
         val full = animateFloatAsState(if (page.fullscreen) 1f else 0f, tween(if (motion) PANE_MS else 0, easing = FastOutSlowInEasing), label = "full screen")
@@ -200,9 +208,9 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
         val reveal = rememberSongReveal(settings.songInfo, motion)
         val safe = WindowInsets.safeDrawing
         val insets = remember(safe) { ShrinkingInsets(safe, TopBarHeight) { 1 - full.value } }
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(insets).dragsSong(reveal, !page.fullscreen, actions.onSongInfo)) {
+        BoxWithConstraints(Modifier.fillMaxSize().doubleTapsFullscreen(page, tunnel).windowInsetsPadding(insets).dragsSong(reveal, !page.fullscreen, actions.onSongInfo)) {
             val wide = maxWidth >= ExpandedWidth
-            val card = rememberSongCard(nowPlaying, songIntro(settings.songIntro, settings.songInfo, page.fullscreen, wide), reveal, settings.songInfo && !page.fullscreen, motion)
+            val card = rememberSongCard(nowPlaying, songIntro(settings.songIntro, settings.songInfo, page.fullscreen), reveal, settings.songInfo && !page.fullscreen, motion)
             // The cover keeps its size while full screen comes and goes.
             var coverSize by remember { mutableStateOf(0.dp) }
             // The cover makes room for the title, the progress and the controls under it; on a low window it stands beside the title.
@@ -215,7 +223,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
             }
             val songWidth = maxOf(coverSize, ControlsWidth)
             val onSeek = actions.onSeek.takeIf { nowPlaying.controls.seek }
-            val listWidth = if (wide) rememberListWidth(state.lyrics, maxWidth - songWidth - SongStart - SongEnd) else maxWidth
+            val listWidth = if (wide) rememberListWidth(state.lyrics, maxWidth - songWidth - SongStart - SongEnd - ListGap) else maxWidth
             val glidingWidth = animateDpAsState(listWidth, tween(if (motion) MOVE_MS else 0, easing = FastOutSlowInEasing), label = "list width")
             SongLayout(
                 wide, reveal, { maxOf(reveal.share.value * (1 - full.value), reveal.peek.value) }, { flying.value }, { glidingWidth.value },
@@ -223,20 +231,20 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                     // The cover starts under the app's name, and as much room is left below as the top bar takes above.
                     if (wide) Column(Modifier.padding(start = SongStart, end = SongEnd, bottom = if (low) 0.dp else TopBarHeight).width(songWidth).notesTouches(reveal), verticalArrangement = Arrangement.Center) {
                         if (low) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Artwork(cover?.image, album.primary, 10.dp, Modifier.size(coverSize))
+                            Artwork(cover?.image, 10.dp, Modifier.size(coverSize).then(aura))
                             Spacer(Modifier.width(14.dp))
                             TrackInfo(nowPlaying, 18.sp, 1, Modifier.weight(1f))
                         } else {
-                            Artwork(cover?.image, album.primary, 18.dp, Modifier.size(coverSize))
+                            Artwork(cover?.image, 18.dp, Modifier.size(coverSize).then(aura))
                             Spacer(Modifier.height(28.dp))
                             TrackInfo(nowPlaying, 27.sp, 2, Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
                         }
                         Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek)
                         if (!low) Spacer(Modifier.height(8.dp))
-                        SongControls(nowPlaying, timed, state.offsetMs, actions, accent)
+                        SongControls(nowPlaying, timed, state.offsetMs, actions, accent, timing = timing)
                     } else Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Artwork(cover?.image, album.primary, 12.dp, Modifier.size(68.dp))
+                        Artwork(cover?.image, 12.dp, Modifier.size(68.dp).then(aura))
                         Spacer(Modifier.width(16.dp))
                         TrackInfo(nowPlaying, 20.sp, 1, Modifier.weight(1f))
                     }
@@ -244,7 +252,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                 progress = {
                     if (!wide) Column(Modifier.fillMaxWidth().notesTouches(reveal).padding(start = 20.dp, end = 20.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek)
-                        SongControls(nowPlaying, timed, state.offsetMs, actions, accent, Modifier.widthIn(max = 420.dp))
+                        SongControls(nowPlaying, timed, state.offsetMs, actions, accent, Modifier.widthIn(max = 420.dp), timing)
                     }
                 },
                 lyrics = {
@@ -252,15 +260,19 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                         LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, Modifier.fillMaxSize())
                         // In the middle of the words: a list may be narrower than its place.
                         Box(if (tunnel) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                            PlaybackSign(nowPlaying, motion)
+                            PlaybackSign(nowPlaying, album, motion)
                         }
                     }
                 },
             )
             SongCard(card, nowPlaying, cover?.image, accent, motion, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing))
         }
-    }
+    } }
 }
+
+/** In the [tunnel] a double tap on anything that is not a control enters full screen, and the next one leaves it. */
+private fun Modifier.doubleTapsFullscreen(page: LyriChrome, tunnel: Boolean) =
+    if (tunnel) pointerInput(page) { detectTapGestures(onDoubleTap = { page.fullscreen = !page.fullscreen }) } else this
 
 /** Counts the touches of the song's details, without taking the touch. */
 private fun Modifier.notesTouches(reveal: SongReveal) = pointerInput(reveal) {
@@ -292,7 +304,7 @@ private fun rememberListWidth(lyrics: LyricsUiState, available: Dp): Dp {
         // A little more than the text, as sung words swell.
         wanted = if (longest > 0) with(density) { (longest * 1.03f).toDp() } + 48.dp else MessageWidth
     }
-    return minOf(wanted.coerceIn(MessageWidth, WidestList), available)
+    return minOf(wanted.coerceIn(MessageWidth, WidestList * maxOf(1f, LocalLyricScale.current)), available)
 }
 
 /** How long the song and the list take to find their place when the tunnel or the next song needs another one. */

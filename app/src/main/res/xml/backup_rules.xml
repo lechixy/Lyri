@@ -1,2 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content />
+<full-backup-content>
+    <!-- The settings come back from lyri_settings.json, and only when the user accepts. -->
+    <exclude domain="file" path="datastore/lyri_settings.preferences_pb" />
+</full-backup-content>

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.provider.Settings
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lechixy.lyri.R
@@ -72,9 +74,21 @@ class PictureInPicture(private val activity: ComponentActivity, val session: Now
         if (!supported || activity.isFinishing || activity.isDestroyed) return
         this.ready = ready
         params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).setActions(actions(playing, controls)).apply {
+            sourceRect()?.let { setSourceRectHint(it) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(ready).setSeamlessResizeEnabled(true)
         }.build()
         attempt { activity.setPictureInPictureParams(params) }
+    }
+
+    /** The middle of the window in the small window's shape, for the system to shrink from without stretching. */
+    private fun sourceRect(): Rect? {
+        val (width, height) = activity.window.decorView.run { width to height }
+        if (width <= 0 || height <= 0) return null
+        val across = minOf(width, height * 16 / 9)
+        val down = minOf(height, width * 9 / 16)
+        val left = (width - across) / 2
+        val top = (height - down) / 2
+        return Rect(left, top, left + across, top + down)
     }
 
     private fun attempt(change: () -> Unit) = try {
@@ -130,7 +144,8 @@ internal fun PictureInPictureEffect(pip: PictureInPicture) {
     LaunchedEffect(playing?.lyrics) { if (playing?.lyrics != LyricsUiState.Loading) timed = playing?.lyrics is LyricsUiState.Timed }
     val running = (playing?.nowPlaying?.speed ?: 0f) > 0f
     val controls = playing?.nowPlaying?.controls ?: PlaybackControls()
-    LaunchedEffect(pip, wanted, overlay, timed, running, controls) {
+    val window = LocalWindowInfo.current.containerSize
+    LaunchedEffect(pip, wanted, overlay, timed, running, controls, window) {
         // With the overlay on there would be two.
         pip.update(wanted && timed && running && !(overlay && Settings.canDrawOverlays(context)), running, controls)
     }

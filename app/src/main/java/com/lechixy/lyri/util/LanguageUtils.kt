@@ -8,8 +8,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 
 /**
- * The app's language as the system keeps it. There is no copy in the app's own settings, so the language chosen
- * here and the one chosen in the system's app settings are always the same one.
+ * The app's language as the system keeps it, so the language chosen here and the one chosen in the system's app settings
+ * are always the same one. The app's own settings only follow it, for the backup.
  */
 object LanguageUtils {
     const val SYSTEM = "system"

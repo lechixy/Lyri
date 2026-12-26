@@ -3,11 +3,13 @@ package com.lechixy.lyri.components
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -64,6 +66,16 @@ internal fun PredictiveDialog(
     }
 }
 
+/** What every dialog stands on. On the pure black theme an outline tells it from the black page behind it. */
+@Composable
+internal fun DialogSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val color = AlertDialogDefaults.containerColor
+    Surface(
+        modifier, AlertDialogDefaults.shape, color, tonalElevation = AlertDialogDefaults.TonalElevation,
+        border = if (color == Color.Black) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, content = content,
+    )
+}
+
 @Composable
 internal fun PredictiveAlertDialog(
     onDismissRequest: () -> Unit,
@@ -74,9 +86,7 @@ internal fun PredictiveAlertDialog(
     icon: (@Composable () -> Unit)? = null,
 ) {
     PredictiveDialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.padding(24.dp).widthIn(min = 280.dp, max = 560.dp).fillMaxWidth(),
-            shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation) {
+        DialogSurface(Modifier.padding(24.dp).widthIn(min = 280.dp, max = 560.dp).fillMaxWidth()) {
             Column(Modifier.padding(24.dp)) {
                 if (icon != null) {
                     Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)) { icon() }

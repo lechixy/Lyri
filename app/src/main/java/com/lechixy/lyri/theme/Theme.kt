@@ -45,6 +45,8 @@ fun LyriTheme(
             background = Color.Black,
             surface = Color.Black,
             surfaceContainer = Color.Black,
+            // Dialogs.
+            surfaceContainerHigh = Color.Black,
             surfaceContainerLow = Color.Black,
             surfaceContainerLowest = Color.Black,
         )

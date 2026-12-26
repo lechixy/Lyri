@@ -1,16 +1,19 @@
 package com.lechixy.lyri.data.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
 import com.lechixy.lyri.data.lyrics.LyricsPreferences
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
 import com.lechixy.lyri.data.romanize.WritingSystem
 import com.lechixy.lyri.data.releases.normalizeVersion
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -21,6 +24,14 @@ enum class ThemeMode { System, Light, Dark, Amoled }
 
 /** What fills the tunnel view behind the words: the blurred cover, a wash of its colours, or black. */
 enum class TunnelBackdrop { Album, Tint, Amoled }
+
+/** The light at the edges of Now Playing: soft and strongest in the corners, a thin line, one that rises and falls, or none. */
+enum class EdgeLight { Blurred, Stripe, Wave, Off }
+
+enum class EdgeLightColor { Album, White }
+
+/** How large the lyrics are, as a share of the size that suits the window. */
+enum class LyricTextSize(val scale: Float) { Small(0.82f), Normal(1f), Large(1.22f), ExtraLarge(1.5f) }
 
 /** How wide the floating lyrics are. */
 enum class OverlaySize(val widthDp: Int) { Small(240), Medium(320), Large(420) }
@@ -47,13 +58,21 @@ data class LyriSettings(
     val songInfo: Boolean = true,
     /** What shows for a moment when the next song starts while its details are hidden. */
     val songIntro: SongIntro = SongIntro.Automatic,
+    val edgeLight: EdgeLight = EdgeLight.Blurred,
+    val edgeLightColor: EdgeLightColor = EdgeLightColor.Album,
+    val textSize: LyricTextSize = LyricTextSize.Normal,
 )
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
-    val settings: Flow<LyriSettings> = store.data.map { preferences ->
+    /** Settings that cannot be read at the moment count as not set, so the app still opens. */
+    private val stored: Flow<Preferences> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+
+    val settings: Flow<LyriSettings> = stored.map(::read)
+
+    private fun read(preferences: Preferences) =
         LyriSettings(
-            allowedPackages = preferences[ALLOWED_PACKAGES]?.takeIf { it.isNotEmpty() },
+            allowedPackages = preferences[SettingsKeys.ALLOWED_PACKAGES.key]?.takeIf { it.isNotEmpty() },
             themeMode = preferences[SettingsKeys.THEME_MODE.key]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System,
             dynamicColor = preferences[SettingsKeys.DYNAMIC_COLOR.key] ?: true,
             onboardingDone = preferences[SettingsKeys.ONBOARDING_DONE.key] ?: false,
@@ -64,26 +83,42 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
             songInfo = preferences[SettingsKeys.SONG_INFO.key] ?: true,
             songIntro = preferences[SettingsKeys.SONG_INTRO.key]?.let { name -> SongIntro.entries.firstOrNull { it.name == name } } ?: SongIntro.Automatic,
+            edgeLight = preferences[SettingsKeys.EDGE_LIGHT.key]?.let { name -> EdgeLight.entries.firstOrNull { it.name == name } } ?: EdgeLight.Blurred,
+            edgeLightColor = preferences[SettingsKeys.EDGE_LIGHT_COLOR.key]?.let { name -> EdgeLightColor.entries.firstOrNull { it.name == name } } ?: EdgeLightColor.Album,
+            textSize = preferences[SettingsKeys.TEXT_SIZE.key]?.let { name -> LyricTextSize.entries.firstOrNull { it.name == name } } ?: LyricTextSize.Normal,
         )
-    }
 
+    /** Changes what [transform] changes, in one step with reading it; what it leaves alone stays as it is, unset as well. */
     suspend fun update(transform: (LyriSettings) -> LyriSettings) {
-        val next = transform(settings.first())
         store.edit { preferences ->
-            val allowed = next.allowedPackages
-            if (allowed.isNullOrEmpty()) preferences.remove(ALLOWED_PACKAGES) else preferences[ALLOWED_PACKAGES] = allowed
-            preferences[SettingsKeys.THEME_MODE.key] = next.themeMode.name
-            preferences[SettingsKeys.DYNAMIC_COLOR.key] = next.dynamicColor
-            preferences[SettingsKeys.ONBOARDING_DONE.key] = next.onboardingDone
-            preferences[SettingsKeys.PARTICLES.key] = next.particles
-            if (next.tunnel == null) preferences.remove(SettingsKeys.TUNNEL.key) else preferences[SettingsKeys.TUNNEL.key] = next.tunnel
-            preferences[SettingsKeys.TUNNEL_SLOW.key] = next.tunnelSlow
-            preferences[SettingsKeys.TUNNEL_BACKDROP.key] = next.tunnelBackdrop.name
-            preferences[SettingsKeys.STAR_SYNC.key] = next.starSync
-            preferences[SettingsKeys.SONG_INFO.key] = next.songInfo
-            preferences[SettingsKeys.SONG_INTRO.key] = next.songIntro.name
+            val now = read(preferences)
+            val next = transform(now)
+            fun <T> put(setting: SettingKey<T>, value: (LyriSettings) -> T?) {
+                val wanted = value(next)
+                if (wanted == value(now)) return
+                if (wanted == null) preferences.remove(setting.key) else preferences.setSetting(setting, wanted)
+            }
+            put(SettingsKeys.ALLOWED_PACKAGES) { settings -> settings.allowedPackages?.takeIf { it.isNotEmpty() } }
+            put(SettingsKeys.THEME_MODE) { it.themeMode.name }
+            put(SettingsKeys.DYNAMIC_COLOR) { it.dynamicColor }
+            put(SettingsKeys.ONBOARDING_DONE) { it.onboardingDone }
+            put(SettingsKeys.PARTICLES) { it.particles }
+            put(SettingsKeys.TUNNEL) { it.tunnel }
+            put(SettingsKeys.TUNNEL_SLOW) { it.tunnelSlow }
+            put(SettingsKeys.TUNNEL_BACKDROP) { it.tunnelBackdrop.name }
+            put(SettingsKeys.STAR_SYNC) { it.starSync }
+            put(SettingsKeys.SONG_INFO) { it.songInfo }
+            put(SettingsKeys.SONG_INTRO) { it.songIntro.name }
+            put(SettingsKeys.EDGE_LIGHT) { it.edgeLight.name }
+            put(SettingsKeys.EDGE_LIGHT_COLOR) { it.edgeLightColor.name }
+            put(SettingsKeys.TEXT_SIZE) { it.textSize.name }
         }
     }
+
+    /** Everything stored, for the backup. Unlike the others it fails when the settings cannot be read, or a backup would lose them. */
+    internal val snapshots: Flow<Preferences> get() = store.data
+    internal suspend fun snapshot(): Preferences = snapshots.first()
+    internal suspend fun editSettings(change: MutablePreferences.() -> Unit): Preferences = store.edit { it.change() }
 
     val lyricsPreferences: Flow<LyricsPreferences> = combine(get(SettingsKeys.LYRICS_ORDER), get(SettingsKeys.LYRICS_OFF), get(SettingsKeys.LYRICS_WORDS_FIRST), LyricsPreferences::of)
         .distinctUntilChanged()
@@ -100,10 +135,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         if (on) WritingSystem.of(names) else emptySet()
     }.distinctUntilChanged()
 
-    fun <T> get(setting: SettingKey<T>): Flow<T> = store.data.map { it[setting.key] ?: setting.resolvedDefault }.distinctUntilChanged()
+    fun <T> get(setting: SettingKey<T>): Flow<T> = stored.map { it[setting.key] ?: setting.resolvedDefault }.distinctUntilChanged()
 
     suspend fun <T> set(setting: SettingKey<T>, value: T) {
-        store.edit { it[setting.key] = value }
+        store.edit { it.setSetting(setting, value) }
     }
 
     suspend fun <T> reset(setting: SettingKey<T>) {
@@ -122,8 +157,11 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         }
         return show
     }
+}
 
-    private companion object {
-        val ALLOWED_PACKAGES = stringSetPreferencesKey("allowed_packages")
-    }
+/** Stores [value] unless the setting refuses it, and says whether it did. */
+internal fun <T> MutablePreferences.setSetting(setting: SettingKey<T>, value: T): Boolean {
+    if (setting.validator?.invoke(value) == false) return false
+    this[setting.key] = value
+    return true
 }

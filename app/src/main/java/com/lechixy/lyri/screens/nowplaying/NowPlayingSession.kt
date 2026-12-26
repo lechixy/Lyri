@@ -110,6 +110,13 @@ class NowPlayingSession(
         scope.launch { emphasis.changes.drop(1).collect { retry() } }
         // Another provider may have better lyrics, or the user turned off the one they are from.
         scope.launch { lyrics.changes.collect { retry() } }
+        scope.launch {
+            choices.restored.collect {
+                val key = choice.value?.first ?: return@collect
+                val restored = choices.get(key)
+                choice.update { if (it?.first == key) key to restored else it }
+            }
+        }
     }
 
     /** Lyrics are fetched once per track; position updates of the same track only refresh [NowPlaying]. */
@@ -186,7 +193,7 @@ class NowPlayingSession(
 
     fun search(text: String) {
         val open = searching.value ?: return
-        if (text.isNotBlank()) find(open.copy(query = text.trim(), result = null))
+        if (text.isNotBlank()) find(open.copy(query = text.trim(), result = null, loadingId = null, failedId = null))
     }
 
     fun closeSearch() {
@@ -200,15 +207,26 @@ class NowPlayingSession(
         searching.value = state
         searchJob = scope.launch {
             val result = finder.search(state.query, state.song.track())
-            if (otherwise != null && result == LyricsSearchResult.Found(emptyList())) find(state.copy(query = otherwise))
+            if (otherwise != null && (result as? LyricsSearchResult.Found)?.candidates?.isEmpty() == true) find(state.copy(query = otherwise))
             else searching.value = state.copy(result = result)
         }
     }
 
     /** Gives the searched song [candidate]'s lyrics, or with null those found for it. Their timing starts afresh. */
     fun chooseLyrics(candidate: LyricsCandidate?) {
-        val key = songChoiceKey((searching.value ?: return).song.track())
-        val changed = key to SongChoice(lyricsId = candidate?.id, lyrics = candidate?.lyrics)
+        val open = searching.value ?: return
+        if (candidate == null || candidate.lyrics != null) return choose(open, candidate?.id, candidate?.lyrics)
+        searchJob?.cancel()
+        searching.value = open.copy(loadingId = candidate.id, failedId = null)
+        searchJob = scope.launch {
+            val lyrics = finder.load(candidate)
+            if (lyrics != null) choose(open, candidate.id, lyrics) else searching.value = open.copy(loadingId = null, failedId = candidate.id)
+        }
+    }
+
+    private fun choose(open: LyricsSearchState, lyricsId: Long?, lyrics: Lyrics?) {
+        val key = songChoiceKey(open.song.track())
+        val changed = key to SongChoice(lyricsId = lyricsId, lyrics = lyrics)
         saves.trySend(changed)
         if (choice.value?.first == key) choice.value = changed
         closeSearch()

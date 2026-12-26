@@ -37,11 +37,23 @@ import com.lechixy.lyri.data.lyrics.LyricLine
 import com.lechixy.lyri.data.lyrics.LyricRow
 import com.lechixy.lyri.data.lyrics.LyricWord
 import com.lechixy.lyri.data.playback.NowPlaying
+import com.lechixy.lyri.data.playback.PlaybackControls
 import com.lechixy.lyri.data.playback.PlaybackOrigin
+import com.lechixy.lyri.data.settings.EdgeLight
+import com.lechixy.lyri.data.settings.EdgeLightColor
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.tunnel.tunnelUnits
 import com.lechixy.lyri.theme.LyriTheme
 import java.io.File
+import com.lechixy.lyri.components.LocalLyriChrome
+import com.lechixy.lyri.components.LyriChrome
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +93,9 @@ class NowPlayingContentTest {
 
     private var state by mutableStateOf<NowPlayingUiState>(NowPlayingUiState.Idle)
     private var settings by mutableStateOf(LyriSettings(tunnel = false))
+    /** Null: the page draws its own backdrop. */
+    private var chrome: LyriChrome? = null
+    private var commands = 0
 
     /** [widthDp] by [heightDp] squeezed into the test window by a smaller density. */
     private fun show(widthDp: Int, heightDp: Int) {
@@ -89,11 +104,11 @@ class NowPlayingContentTest {
             val metrics = context.resources.displayMetrics
             val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
             CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
-                LyriTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalLyriChrome provides chrome) { LyriTheme(darkTheme = true) {
                     Box(Modifier.requiredSize(widthDp.dp, heightDp.dp).testTag("page")) {
-                        Box(Modifier.fillMaxSize()) { NowPlayingContent(state, settings, LyricsActions()) {} }
+                        Box(Modifier.fillMaxSize()) { NowPlayingContent(state, settings, LyricsActions(onCommand = { commands++ })) {} }
                     }
-                }
+                } }
             }
         }
     }
@@ -106,6 +121,36 @@ class NowPlayingContentTest {
     private fun capture(name: String) {
         val image = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap()
         File(context.getExternalFilesDir(null), "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Every style lights the edge of the window, in the list and in the tunnel; pictures of each stay on the device. */
+    @Test fun edgesLightUp() {
+        val art = cover(0xFF1A3A8F.toInt(), 0xFF4DD0E1.toInt())
+        state = NowPlayingUiState.Playing(song("Mavi", "Başka Biri", art, 3_200), lyrics())
+        settings = LyriSettings(tunnel = false, songInfo = false, edgeLight = EdgeLight.Off)
+        show(1_280, 800)
+        /** The mean brightness of the window's outermost pixels. */
+        fun edge(): Double {
+            val image = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val points = (0 until image.width step 8).flatMap { listOf(it to 1, it to image.height - 2) } +
+                (0 until image.height step 8).flatMap { listOf(1 to it, image.width - 2 to it) }
+            return points.map { (x, y) -> image.getPixel(x, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } / 3.0 }.average()
+        }
+        for (tunnel in listOf(false, true)) {
+            settings = LyriSettings(tunnel = tunnel, songInfo = false, edgeLight = EdgeLight.Off)
+            run(1_500)
+            val none = edge()
+            for (style in EdgeLight.entries - EdgeLight.Off) for (color in EdgeLightColor.entries) {
+                settings = LyriSettings(tunnel = tunnel, songInfo = false, edgeLight = style, edgeLightColor = color)
+                run(700)
+                capture("edge-${if (tunnel) "tunnel" else "list"}-$style-$color")
+                val lit = edge()
+                assertTrue("$style $color, tunnel $tunnel: $lit, without $none", lit > none + 5)
+            }
+        }
+        settings = LyriSettings(tunnel = false)
+        run(1_500)
+        capture("edge-details")
     }
 
     private fun walk(name: String) {
@@ -199,7 +244,7 @@ class NowPlayingContentTest {
         compose.onNodeWithText("Mavi").assertIsNotDisplayed()
     }
 
-    @Test fun theNextSongShowsItsDetailsOnATablet() {
+    @Test fun theNextSongShowsACardOnATablet() {
         show(1400, 860)
         introduces("page-tablet")
     }
@@ -233,6 +278,37 @@ class NowPlayingContentTest {
         assertTrue("$message in $page", message.center.x < page.left + page.width * 0.75f)
     }
 
+    /** In the tunnel a double tap enters and leaves full screen, one tap does not; a control keeps its taps, and the list has no full screen. */
+    @Test fun aDoubleTapTogglesFullScreenInTheTunnel() {
+        val page = LyriChrome().also { chrome = it }
+        show(1400, 860)
+        state = NowPlayingUiState.Playing(song("Gece", "Biri", art, 3_200).copy(controls = PlaybackControls(playPause = true)), lyrics())
+        fun tap(times: Int) {
+            compose.onNodeWithTag("page").performTouchInput {
+                val place = Offset(width * 0.7f, height * 0.5f)
+                if (times == 2) doubleClick(place) else click(place)
+            }
+            run(700)
+        }
+        run(1_200)
+        tap(2)
+        assertFalse(page.fullscreen)
+        settings = LyriSettings(tunnel = true)
+        run(1_200)
+        compose.onNodeWithContentDescription(context.getString(R.string.control_pause)).performClick()
+        run(500)
+        assertFalse(page.fullscreen)
+        assertEquals(1, commands)
+        tap(1)
+        assertFalse(page.fullscreen)
+        tap(2)
+        assertTrue(page.fullscreen)
+        tap(1)
+        assertTrue(page.fullscreen)
+        tap(2)
+        assertFalse(page.fullscreen)
+    }
+
     /** A phone held sideways is wide but low: the cover gives way so the controls stay on the page. */
     @Test fun controlsFitALowWindow() {
         show(900, 400)
@@ -245,5 +321,9 @@ class NowPlayingContentTest {
         // Squeezed out, the button would have no height left.
         assertTrue("${play.size}", play.size.height > 0 && play.size.height == play.size.width)
         assertTrue("${play.positionInRoot} in $page", play.positionInRoot.y + play.size.height <= page.bottom)
+        // The timing opens over the page.
+        compose.onNodeWithContentDescription(context.getString(R.string.lyrics_timing)).performClick()
+        run(700)
+        compose.onNodeWithContentDescription(context.getString(R.string.lyrics_timing_later)).assertIsDisplayed()
     }
 }

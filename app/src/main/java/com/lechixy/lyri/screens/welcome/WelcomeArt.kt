@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +80,7 @@ internal val SampleThemes = Samples.map { it.first }
 /** From 0 to 1 over and over; it rests at [still] without [motion]. */
 @Composable
 private fun loop(motion: Boolean, millis: Int, still: Float = 0.5f): State<Float> =
-    if (!motion) remember(still) { mutableStateOf(still) }
+    if (!motion) remember(still) { mutableFloatStateOf(still) }
     else rememberInfiniteTransition(label = "art").animateFloat(0f, 1f, infiniteRepeatable(tween(millis, easing = LinearEasing), RepeatMode.Restart), label = "loop")
 
 /** Words sung with their effects, one after another. */
@@ -110,12 +111,12 @@ private fun Disc(icon: Int, tint: Color, size: Dp, modifier: Modifier = Modifier
 
 /** The song on its way from the music app to Lyri; the way closes with a tick once Lyri may see it. */
 @Composable
-internal fun AccessArt(granted: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
+internal fun AccessArt(granted: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier, from: Int = R.drawable.ic_music_note) {
     val flow by loop(motion, 1600)
     val joined by animateFloatAsState(if (granted) 1f else 0f, tween(if (motion) 700 else 0), label = "joined")
     Box(modifier, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Disc(R.drawable.ic_music_note, tint.secondary, 92.dp)
+            Disc(from, tint.secondary, 92.dp)
             Canvas(Modifier.size(104.dp, 40.dp)) {
                 val middle = size.height / 2
                 repeat(5) { dot ->

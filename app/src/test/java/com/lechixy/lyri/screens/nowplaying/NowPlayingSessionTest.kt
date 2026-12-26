@@ -399,6 +399,29 @@ class NowPlayingSessionTest {
         assertEquals(SongChoice(), choices.kept.values.single())
     }
 
+    /** Some providers tell only about lyrics when searched; picking them fetches them, and a failure keeps the search open. */
+    @Test fun pickedLyricsAreFetchedWhenTheSearchHadNone() = runTest(dispatcher) {
+        lyrics.results["T"] = LyricsResult.Loaded(timed("wrong"))
+        val far = LyricsCandidate(9, "T", "A", null, 60_000, null)
+        finder.answers["T A"] = LyricsSearchResult.Found(listOf(far))
+        source.state.value = PlaybackSourceState.Active(track("T"))
+        val vm = model()
+        val states = collect(vm)
+        runCurrent()
+        vm.openSearch()
+        runCurrent()
+        vm.chooseLyrics(far)
+        assertEquals(9L, vm.search.value?.loadingId)
+        runCurrent()
+        assertEquals(9L, vm.search.value?.failedId)
+        assertEquals("wrong", states.playing.words)
+        finder.loads[9] = timed("far")
+        vm.chooseLyrics(far)
+        runCurrent()
+        assertEquals(null, vm.search.value)
+        assertEquals("far", states.playing.words)
+    }
+
     /** lrclib finds nothing when the artist is spelled another way, so the title alone is tried too. */
     @Test fun searchFallsBackToTheTitle() = runTest(dispatcher) {
         lyrics.results["T"] = LyricsResult.Loaded(Lyrics.Missing)
@@ -442,7 +465,9 @@ private class FakeSongChoices : SongChoices {
 
 private class FakeSearch : LyricsSearch {
     val answers = mutableMapOf<String, LyricsSearchResult>()
+    val loads = mutableMapOf<Long, Lyrics>()
     override suspend fun search(text: String, track: TrackInfo) = answers[text] ?: LyricsSearchResult.Found(emptyList())
+    override suspend fun load(candidate: LyricsCandidate) = candidate.lyrics ?: loads[candidate.id]
 }
 
 private class FakePlaybackSource : PlaybackSource {

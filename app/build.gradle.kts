@@ -38,7 +38,7 @@ android {
     defaultConfig {
         applicationId = "com.lechixy.lyri"
         minSdk = 30
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
         manifestPlaceholders["appLabel"] = "@string/app_name"
@@ -146,6 +146,8 @@ dependencies {
     // Dependency Injection
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt's own copy may be older than the Kotlin in use, and then cannot read its classes.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.hilt.navigation.compose)
 
     testImplementation(libs.junit)

@@ -7,12 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SongIntroductionTest {
-    private fun intro(choice: SongIntro = SongIntro.Automatic, details: Boolean = false, fullscreen: Boolean = false, wide: Boolean = true) =
-        songIntro(choice, details, fullscreen, wide)
+    private fun intro(choice: SongIntro = SongIntro.Automatic, details: Boolean = false, fullscreen: Boolean = false) =
+        songIntro(choice, details, fullscreen)
 
-    @Test fun theWindowDecides() {
-        assertEquals(SongIntro.Details, intro())
-        assertEquals(SongIntro.Card, intro(wide = false))
+    /** The card comes from the top in and out of full screen. */
+    @Test fun aCardShowsTheNextSong() {
+        assertEquals(SongIntro.Card, intro())
         assertEquals(SongIntro.Card, intro(fullscreen = true))
         assertEquals("full screen hides the details", SongIntro.Card, intro(details = true, fullscreen = true))
     }
@@ -24,7 +24,7 @@ class SongIntroductionTest {
     @Test fun theUsersChoiceCounts() {
         assertEquals(SongIntro.Details, intro(SongIntro.Details, fullscreen = true))
         assertEquals(SongIntro.Card, intro(SongIntro.Card))
-        assertEquals(SongIntro.Off, intro(SongIntro.Off, wide = false))
+        assertEquals(SongIntro.Off, intro(SongIntro.Off))
     }
 
     @Test fun pausesAndStartsOfOneSongShow() {

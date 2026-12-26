@@ -52,6 +52,8 @@ class WelcomeTourTest {
     private var state by mutableStateOf(WelcomeState(styles = styles, mayRestrict = true))
     private var asks = 0
     private var ends = 0
+    private var restores = 0
+    private var picks = 0
 
     private fun text(id: Int, vararg values: Any) = context.getString(id, *values)
 
@@ -59,6 +61,7 @@ class WelcomeTourTest {
         compose.mainClock.autoAdvance = false
         val actions = WelcomeActions(
             onAccess = { asks++ }, onTunnel = { state = state.copy(tunnel = it) }, onFloating = { state = state.copy(floating = it) }, onDone = { ends++ },
+            onRestore = { restores++ }, onPickBackup = { picks++ },
         )
         compose.setContent {
             val metrics = context.resources.displayMetrics
@@ -129,6 +132,17 @@ class WelcomeTourTest {
         capture("$name-granted")
 
         tap(R.string.welcome_next)
+        see(R.string.welcome_backup_body)
+        compose.onNodeWithText(text(R.string.settings_backup_restore)).assertDoesNotExist()
+        tap(R.string.settings_backup_choose_file)
+        assertEquals(1, picks)
+        state = state.copy(backupFound = true)
+        run(1_300)
+        see(R.string.welcome_backup_found_body)
+        capture("$name-backup")
+        tap(R.string.settings_backup_restore)
+        assertEquals(1, restores)
+        tap(R.string.welcome_next)
         capture("$name-look")
         tap(R.string.welcome_look_tunnel)
         compose.onNodeWithText(text(R.string.welcome_look_tunnel)).assertIsSelected()
@@ -160,6 +174,8 @@ class WelcomeTourTest {
         show()
         tap(R.string.welcome_begin)
         tap(R.string.welcome_later)
+        see(R.string.welcome_backup_title)
+        tap(R.string.welcome_next)
         see(R.string.welcome_look_title)
         assertEquals(0, asks)
         tap(R.string.welcome_next)
@@ -175,6 +191,33 @@ class WelcomeTourTest {
         assertEquals(1, ends)
     }
 
+    private fun pull(share: Float, ms: Long) {
+        compose.onNodeWithTag("page").performTouchInput {
+            val from = if (share > 0) 0.85f else 0.15f
+            swipe(Offset(width * from, height * 0.5f), Offset(width * (from - share), height * 0.5f), ms)
+        }
+        run(1_300)
+    }
+
+    /** A finger turns the pages both ways, lets go of one it barely moved, and never ends the tour. */
+    @Test fun aFingerTurnsThePages() {
+        show()
+        pull(-0.6f, 300)
+        see(R.string.welcome_title)
+        pull(0.12f, 1_500)
+        see(R.string.welcome_title)
+        compose.onNodeWithText(text(R.string.welcome_access_title)).assertDoesNotExist()
+        pull(0.6f, 300)
+        see(R.string.welcome_access_title)
+        compose.onNodeWithText(text(R.string.welcome_title)).assertDoesNotExist()
+        assertEquals(0, asks)
+        pull(-0.6f, 300)
+        see(R.string.welcome_title)
+        repeat(7) { pull(0.6f, 300) }
+        see(R.string.welcome_almost_title)
+        assertEquals(0, ends)
+    }
+
     /** What was allowed before is known from the start. */
     @Test fun aRepeatedTourKnowsWhatIsDone() {
         state = state.copy(hasAccess = true, canFloat = true, again = true)
@@ -182,6 +225,7 @@ class WelcomeTourTest {
         compose.onNodeWithText(text(R.string.welcome_close)).assertIsDisplayed()
         tap(R.string.welcome_begin)
         see(R.string.welcome_access_done)
+        tap(R.string.welcome_next)
         tap(R.string.welcome_next)
         tap(R.string.welcome_next)
         see(R.string.welcome_floating_ready)

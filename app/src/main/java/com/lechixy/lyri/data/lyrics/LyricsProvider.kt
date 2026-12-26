@@ -28,6 +28,12 @@ interface LyricsProvider {
 
     /** Network failures surface as [IOException]. */
     suspend fun find(track: TrackInfo): LyricsResult
+
+    /** Songs matching free [text]; [track] is the song they are for. Network failures surface as [IOException]. */
+    suspend fun search(text: String, track: TrackInfo): LyricsSearchResult = LyricsSearchResult.Found(emptyList())
+
+    /** The lyrics of a [candidate] this provider's [search] told about without them. */
+    suspend fun load(candidate: LyricsCandidate): LyricsResult = LyricsResult.Failed("Nothing to load")
 }
 
 /** The user's say in where lyrics come from: [order] names every provider once, and those in [off] are not asked. */
@@ -118,6 +124,13 @@ internal fun retryDeadline(header: String?, now: Long): Long {
         ?: runCatching { ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
         ?: (now + LyricsRepository.DEFAULT_RETRY_MS)
     return maxOf(asked, now + LyricsRepository.MIN_RETRY_MS)
+}
+
+/** What a [refusal] of a search means. */
+internal fun LyricsResult.asSearch(): LyricsSearchResult = when (this) {
+    is LyricsResult.Loaded -> LyricsSearchResult.Found(emptyList())
+    is LyricsResult.RateLimited -> LyricsSearchResult.RateLimited(retryAt)
+    is LyricsResult.Failed -> LyricsSearchResult.Failed
 }
 
 /** What a refusal means for the caller. */

@@ -9,6 +9,7 @@ import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -150,6 +151,60 @@ class LyricsProvidersTest {
         assertEquals(LyricsResult.Loaded(Lyrics.Missing), unison.find(track))
         respond("", 429)
         assertEquals(LyricsResult.RateLimited(time.now + LyricsRepository.DEFAULT_RETRY_MS), unison.find(track))
+    }
+
+    @Test fun lrcRedIsSearchedAndLoadedByItsIsrc() = runTest {
+        val red = LrcRedClient(OkHttpClient(), time, server.url("/"))
+        respond("""{"results":[${song("USSM11607553", 244, "word")},${song("USSM11607554", 163, "line")},${song("USSM11607555", 163, "none")},${song("bad", 1, "word")}]}""")
+        val found = (red.search("goosebumps", track) as LyricsSearchResult.Found).candidates
+        assertEquals("goosebumps", server.takeRequest().url.queryParameter("q"))
+        assertEquals(listOf(LyricsTiming.Word, LyricsTiming.Line, LyricsTiming.Plain), found.map { it.timing })
+        assertEquals(setOf(LrcRed), found.map { it.provider }.toSet())
+        respond(ttml("""<p begin="1" end="2">a</p>"""))
+        val lyrics = (red.load(found.first()) as LyricsResult.Loaded).lyrics as Lyrics.Timed
+        assertEquals("/s/USSM11607553.ttml", server.takeRequest().url.encodedPath)
+        assertEquals("https://lrc.red/s/USSM11607553", lyrics.origin.page)
+    }
+
+    @Test fun unisonLeavesOutWhatHardlyMatches() = runTest {
+        val unison = UnisonClient(OkHttpClient(), time, server.url("/"))
+        fun hit(id: Int, match: Double) = """{"id":$id,"song":"goosebumps","artist":"Travis Scott","album":null,"duration":244,"syncType":"richsync","matchScore":$match}"""
+        respond("""{"success":true,"data":[${hit(5, 1.0)},${hit(6, 0.5)}]}""")
+        val found = (unison.search("goosebumps", track) as LyricsSearchResult.Found).candidates.single()
+        assertEquals("/lyrics/search?q=goosebumps", server.takeRequest().url.run { "$encodedPath?$encodedQuery" })
+        assertEquals(LyricsCandidate(-5, "goosebumps", "Travis Scott", null, 244_000, null, Unison, LyricsTiming.Word), found)
+        respond("""{"success":true,"data":{"videoId":"v","song":"x","artist":"y","lyrics":"[00:01.00]a","format":"lrc"}}""")
+        assertEquals("a", ((unison.load(found) as LyricsResult.Loaded).lyrics as Lyrics.Timed).lines.single().text)
+        assertEquals("/lyrics/5", server.takeRequest().url.encodedPath)
+    }
+
+    private class Searched(override val id: LyricsProviderId, val answer: () -> LyricsSearchResult) : LyricsProvider {
+        var asked = 0
+        override suspend fun find(track: TrackInfo) = LyricsResult.Loaded(Lyrics.Missing)
+        override suspend fun search(text: String, track: TrackInfo): LyricsSearchResult { asked++; return answer() }
+        override suspend fun load(candidate: LyricsCandidate): LyricsResult = if (candidate.id == 1L) LyricsResult.Loaded(Lyrics.Plain("words")) else throw IOException("down")
+    }
+
+    private fun candidate(id: Long, provider: LyricsProviderId, timing: LyricsTiming) = LyricsCandidate(id, "goosebumps", "Travis Scott", null, 244_000, null, provider, timing)
+
+    @Test fun aSearchAsksEveryProviderAndNamesTheSilentOnes() = runBlocking { // the server answers in real time, which a test clock would skip
+        respond("[]")
+        val repository = repository(Lyrics.Missing, Searched(Unison) { throw IOException("down") }, Searched(LrcRed) {
+            LyricsSearchResult.Found(listOf(candidate(1, LrcRed, LyricsTiming.Line), candidate(2, LrcRed, LyricsTiming.Word)))
+        })
+        val found = repository.search("a", track) as LyricsSearchResult.Found
+        assertEquals(listOf(2L, 1L), found.candidates.map { it.id })
+        assertEquals(listOf(Unison), found.silent)
+        assertEquals(Lyrics.Plain("words"), repository.load(found.candidates[1]))
+        assertEquals(null, repository.load(found.candidates[0]))
+    }
+
+    @Test fun aSearchLeavesProvidersTurnedOffAlone() = runBlocking { // the server answers in real time, which a test clock would skip
+        preferences.value = LyricsPreferences(off = setOf(LrcRed))
+        respond("[]")
+        val red = Searched(LrcRed) { error("asked") }
+        assertEquals(LyricsSearchResult.Found(emptyList()), repository(Lyrics.Missing, red).search("a", track))
+        assertEquals(0, red.asked)
     }
 
     /** What earlier versions kept has neither singers nor an origin. */

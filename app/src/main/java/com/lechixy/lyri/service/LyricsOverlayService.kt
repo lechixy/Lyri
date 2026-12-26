@@ -44,7 +44,7 @@ private const val HIDE_AFTER_MS = 1_500L
 private const val CLOSE_AFTER_MS = 5 * 60_000L
 
 /** How the floating lyrics look. */
-data class OverlayLook(val widthDp: Int, val opacity: Float, val nextLine: Boolean, val locked: Boolean, val particles: Boolean)
+data class OverlayLook(val widthDp: Int, val opacity: Float, val nextLine: Boolean, val locked: Boolean, val particles: Boolean, val textScale: Float = 1f)
 
 /** Shows the lyrics over other apps while a song plays and the app does not show them itself. */
 @AndroidEntryPoint
@@ -110,7 +110,7 @@ class LyricsOverlayService : Service() {
         settings.get(SettingsKeys.OVERLAY_LOCKED), settings.get(SettingsKeys.PARTICLES),
     ) { size, opacity, next, locked, particles ->
         OverlayLook((OverlaySize.entries.firstOrNull { it.name == size } ?: OverlaySize.Medium).widthDp, opacity.coerceIn(0, 100) / 100f, next, locked, particles)
-    }
+    }.combine(settings.settings.map { it.textSize.scale }.distinctUntilChanged()) { look, scale -> look.copy(textScale = scale) }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE) turnOff()

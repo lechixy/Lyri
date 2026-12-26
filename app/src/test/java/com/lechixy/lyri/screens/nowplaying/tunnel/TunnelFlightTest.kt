@@ -2,6 +2,7 @@ package com.lechixy.lyri.screens.nowplaying.tunnel
 
 import com.lechixy.lyri.data.lyrics.wordAccents
 import com.lechixy.lyri.data.tunnel.TunnelUnit
+import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -47,6 +48,65 @@ class TunnelFlightTest {
         val backing = placed.getValue(1)
         assertEquals(lead.x, backing.x, 1e-6)
         assertEquals(lead.y + lead.height * 0.6 + backing.height / 2, backing.y, 1e-6)
+    }
+
+    /** Every frame of [index] while it can be seen, checked for sudden changes of place or size. */
+    private fun assertGlides(units: List<TunnelUnit>, index: Int, from: Long, to: Long) {
+        val flight = TunnelFlight(units)
+        var last: Placement? = null
+        var frames = 0
+        for (now in from..to step 16) {
+            val placed = fly(flight, now, now).find { it.index == index }
+            val before = last
+            if (placed != null && before != null) {
+                assertTrue("moved ${before.x},${before.y} to ${placed.x},${placed.y} at $now", hypot(placed.x - before.x, placed.y - before.y) < 25)
+                assertTrue("scaled ${before.scale} to ${placed.scale} at $now", placed.scale / before.scale in 0.93..1.08)
+            }
+            if (placed != null) frames++
+            last = placed
+        }
+        assertTrue("seen in $frames frames", frames > 20)
+    }
+
+    /** An echo that goes on after its lead has flown past keeps its place under where the lead was. */
+    @Test fun backingOutlivesItsLead() {
+        val units = listOf(unit("run away", 1_000, 2_000, x = 0.1), unit("oh oh", 1_800, 5_000, x = 0.1, backing = true, partner = 0))
+        assertGlides(units, 1, 0, 5_200)
+        val flight = TunnelFlight(units)
+        val beside = fly(flight, 1_000, 1_990).single { it.index == 1 }
+        val alone = fly(flight, 2_000, 4_000).single()
+        assertEquals(beside.scale, alone.scale, 0.005)
+        assertEquals(0.8, alone.alpha, 1e-6)
+    }
+
+    /** An echo that only starts once its lead is over waits in the distance like any word: it does not come and go with the lead. */
+    @Test fun lateBackingFliesByItself() {
+        val units = listOf(unit("day", 1_000, 2_000, x = 0.1), unit("oh oh", 3_000, 5_000, x = 0.1, backing = true, partner = 0))
+        assertGlides(units, 1, 0, 5_200)
+        assertTrue(fly(TunnelFlight(units), 1_000, 2_100).single { it.index == 1 }.scale < 0.6)
+    }
+
+    /** One sung well before its lead is at the front by then, not small beside a word still far away. */
+    @Test fun earlyBackingIsAtTheFront() {
+        val units = listOf(unit("oh oh", 1_000, 4_000, x = 0.1, backing = true, partner = 1), unit("oh", 2_500, 3_000, x = 0.1))
+        assertGlides(units, 0, 0, 4_200)
+        assertEquals(1.0, fly(TunnelFlight(units), 1_000, 1_200).single { it.index == 0 }.scale, 1e-6)
+    }
+
+    /** Side by side under one lead, the first does not leave and let the other slide to the middle. */
+    @Test fun backingsUnderOneLeadStayTogether() {
+        val units = listOf(
+            unit("lead", 1_000, 2_000), unit("ooh", 1_100, 2_300, x = -0.1, backing = true, partner = 0), unit("aah", 1_500, 4_000, x = 0.1, backing = true, partner = 0),
+        )
+        assertGlides(units, 1, 1_016, 4_200)
+        assertGlides(units, 2, 1_016, 4_200)
+    }
+
+    /** A long echo stays however many quick words are sung over it. */
+    @Test fun longBackingOutlastsQuickWords() {
+        val quick = (1..12).map { unit("w$it", 1_000L + it * 300, 1_300L + it * 300) }
+        val units = listOf(unit("lead", 1_000, 1_300), unit("ooh", 1_100, 6_000, backing = true, partner = 0)) + quick
+        assertTrue(fly(TunnelFlight(units), 1_000, 4_800).any { it.index == 1 })
     }
 
     /** A waiting word right behind the sung one dims to a quarter of its brightness. */

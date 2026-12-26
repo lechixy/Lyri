@@ -33,6 +33,8 @@ private const val FLY_PAST_Z = 300.0
 private const val HOLD_DRIFT_Z = 60.0
 /** The vanishing point sits this far above the centre (fraction of the height), so new words rise from the top. */
 private const val HORIZON_LIFT = 0.22
+/** A backing vocal may start this long before its lead and still be sung with it. */
+private const val EARLY_BACKING_MS = 300
 private const val WARP_GAP_MS = 1_400.0
 /** How quickly the camera follows its aim. */
 private const val CAMERA_SMOOTH_MS = 240.0
@@ -60,15 +62,14 @@ class UnitSize(val width: Double, val height: Double, stageWidth: Double) {
     val fit: Double = min(1.0, stageWidth * 0.82 / max(1.0, width))
 }
 
-private class Box(var x: Double, var y: Double, var width: Double, var height: Double)
+internal class Box(var x: Double, var y: Double, var width: Double, var height: Double)
 
 /** Where one unit is drawn this frame: its centre, scale, turn in degrees, opacity and blur radius. */
 class Placement internal constructor(val index: Int, internal val unit: TunnelUnit) {
     internal var z = 0.0
-    internal var pointScale = 0.0
-    internal var fit = 1.0
+    /** For a backing vocal sung with a lead: the lead's box, going where it goes until this unit is over. */
+    internal var above: Box? = null
     private var box = Box(0.0, 0.0, 0.0, 0.0)
-    internal var size: UnitSize? = null
     var scale = 0.0; internal set
     var turn = 0.0; internal set
     var alpha = 0.0; internal set
@@ -94,10 +95,23 @@ class StarStreak(val tailX: Float, val tailY: Float, val headX: Float, val headY
  * It takes over the camera of the flight [from] before it, so a new song starts without a jump.
  */
 class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = null) {
-    private class Group(val lead: Placement, val members: ArrayList<Placement> = ArrayList()) {
+    /** A lead and the backing vocals sung with it, or what is on screen of them; [index] is the lead's. */
+    private class Group(val index: Int) {
+        val all = ArrayList<Placement>()
         var box = Box(0.0, 0.0, 0.0, 0.0)
         var solid = false
-        val all get() = listOf(lead) + members
+    }
+
+    /**
+     * The lead that each backing vocal is drawn under. One sung after its lead is over, or well before it, has none: the
+     * lead would carry it away before its turn, or hold it far off while it is sung.
+     */
+    private val leads: List<Int?> = units.map { unit ->
+        unit.partner?.takeIf { unit.startMs >= units[it].startMs - EARLY_BACKING_MS && unit.startMs < units[it].endMs }
+    }
+    /** When each unit leaves. Backing vocals under one lead leave together, so none slides to the middle as another goes. */
+    private val leaves: List<Long> = units.indices.groupBy { leads[it] }.let { together ->
+        units.mapIndexed { index, unit -> leads[index]?.let { lead -> together.getValue(lead).maxOf { units[it].endMs } } ?: unit.endMs }
     }
 
     private var camX: Double = from?.camX ?: 0.0
@@ -136,11 +150,13 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
             if (now < units[index].endMs) active = index
         }
         moveCamera(now, timeMs, dt, width, height, upcoming, reduceMotion)
-        val placed = placeUnits(now, width, height, upcoming, reduceMotion, sizeOf)
+        val placed = placeUnits(now, width, height, reduceMotion, sizeOf)
         settle(placed, dt, now)
         placements = placed.values.sortedWith(compareBy({ (5000 - it.z).roundToInt() }, { it.index }))
-        visibility.keys.retainAll(placed.keys)
     }
+
+    /** The unit whose size places [index] too, although it may have left before it. */
+    internal fun leadOf(index: Int): Int? = leads[index]
 
     /** The camera stays on the sung word, or on the last one in a gap, and glides so it reaches the next as that is due. */
     private fun moveCamera(now: Long, timeMs: Double, dt: Double, width: Double, height: Double, upcoming: Int, reduceMotion: Boolean) {
@@ -174,24 +190,28 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
     internal fun projectY(y: Double, scale: Double, parallax: Double, height: Double) =
         (y - viewY * parallax) * scale + height / 2 - (1 - min(1.0, scale)) * height * HORIZON_LIFT
 
-    private fun placeUnits(now: Long, width: Double, height: Double, upcoming: Int, reduceMotion: Boolean, sizeOf: (Int) -> UnitSize): Map<Int, Placement> {
+    /** How far off [unit] is; it leaves at [end]. */
+    private fun depth(unit: TunnelUnit, now: Long, end: Long): Double {
+        if (now < unit.startMs) return (unit.startMs - now) * SPEED
+        // A backing vocal holds still under its lead instead of drifting closer.
+        val held = if (unit.backing) 0.0 else min((min(now, unit.endMs) - unit.startMs) * SPEED * 0.08, HOLD_DRIFT_Z)
+        return -held - max(0.0, (now - end).toDouble()) * SPEED * 1.4
+    }
+
+    private fun placeUnits(now: Long, width: Double, height: Double, reduceMotion: Boolean, sizeOf: (Int) -> UnitSize): Map<Int, Placement> {
         val placed = LinkedHashMap<Int, Placement>()
-        // Past the last word nothing is upcoming; the units that just ended still fly out.
-        val current = if (active >= 0) active else if (upcoming >= 0) upcoming else units.size
-        for (index in max(0, current - 6) until units.size) {
+        for (index in units.indices) {
             val unit = units[index]
-            val sinceEnd = max(0.0, (now - unit.endMs).toDouble())
-            val z: Double
-            if (now < unit.startMs) {
-                z = (unit.startMs - now) * SPEED
-                if (z > FAR_Z) break
-            } else {
-                // A backing vocal holds still under its lead instead of drifting closer.
-                val held = if (unit.backing) 0.0 else min((min(now, unit.endMs) - unit.startMs) * SPEED * 0.08, HOLD_DRIFT_Z)
-                z = -held - sinceEnd * SPEED * 1.4
-                if (z < -HOLD_DRIFT_Z - FLY_PAST_Z) continue
-            }
-            if (FOCAL + z < 40) continue
+            val end = leaves[index]
+            val sinceEnd = max(0.0, (now - end).toDouble())
+            val z = depth(unit, now, end)
+            if (z > FAR_Z) break
+            if (z < -HOLD_DRIFT_Z - FLY_PAST_Z) continue
+            // A backing vocal goes where its lead would if that left with it, so it stays in place when the lead is over first.
+            val leadIndex = leads[index]
+            val anchor = leadIndex?.let(units::get) ?: unit
+            val anchorZ = if (leadIndex == null) z else depth(anchor, now, end)
+            if (FOCAL + anchorZ < 40) continue
 
             val alpha: Double
             val blur: Double
@@ -210,26 +230,22 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
 
             val size = sizeOf(index)
             // It swings in from its side of the tunnel and leaves drifting and turning its own way.
-            val far = if (reduceMotion || z <= 0) 0.0 else min(1.0, z / FAR_Z)
+            val far = if (reduceMotion || anchorZ <= 0) 0.0 else min(1.0, anchorZ / FAR_Z)
             val swing = far * far
             val away = if (reduceMotion) 0.0 else past * past
-            val route = unit.route
-            val pointScale = FOCAL / (FOCAL + z)
+            val route = anchor.route
+            val pointScale = FOCAL / (FOCAL + anchorZ)
             val scale = pointScale * size.fit
             placed[index] = Placement(index, unit).also {
-                it.z = z
-                it.size = size
-                it.pointScale = pointScale
-                it.fit = size.fit
+                it.z = anchorZ
                 it.scale = scale
                 it.turn = tilt + route.spin * away
                 it.alpha = if (unit.backing) alpha * 0.8 else alpha
                 it.blur = if (blur > 0.25) blur else 0.0
-                it.place(
-                    projectX((unit.x + route.curveX * swing + route.exitX * away) * width, pointScale, 1.0, width),
-                    projectY((unit.y + route.curveY * swing + route.exitY * away) * height, pointScale, 1.0, height),
-                    size.width * scale, size.height * scale,
-                )
+                val x = projectX((anchor.x + route.curveX * swing + route.exitX * away) * width, pointScale, 1.0, width)
+                val y = projectY((anchor.y + route.curveY * swing + route.exitY * away) * height, pointScale, 1.0, height)
+                it.place(x, y, size.width * scale, size.height * scale)
+                if (leadIndex != null) it.above = sizeOf(leadIndex).let { lead -> Box(x, y, lead.width * pointScale * lead.fit, lead.height * pointScale * lead.fit) }
             }
         }
         return placed
@@ -239,9 +255,8 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
     private fun settle(placed: Map<Int, Placement>, dt: Double, now: Long) {
         val groups = LinkedHashMap<Int, Group>()
         for (placement in placed.values) {
-            val lead = placement.unit.partner?.let(placed::get) ?: placement
-            val group = groups.getOrPut(lead.index) { Group(lead) }
-            if (placement !== lead) group.members += placement
+            val index = leads[placement.index] ?: placement.index
+            groups.getOrPut(index) { Group(index) }.all += placement
         }
         for (group in groups.values) {
             glue(group)
@@ -250,47 +265,42 @@ class TunnelFlight(private val units: List<TunnelUnit>, from: TunnelFlight? = nu
         }
 
         // Most prominent first: the sung group, others being sung, departing ones (newest first), incoming ones (nearest first).
-        val activeLead = placed[active]?.let { it.unit.partner?.takeIf(placed::containsKey) ?: it.index } ?: -1
+        val activeLead = if (active >= 0) leads[active] ?: active else -1
         fun rank(group: Group) = when {
-            group.lead.index == activeLead -> 0
+            group.index == activeLead -> 0
             !group.solid -> 3
             group.all.any { it.unit.startMs <= now && now < it.unit.endMs } -> 1
             else -> 2
         }
         val ordered = groups.values.map { it to rank(it) }
-            .sortedWith(compareBy({ it.second }, { if (it.second == 3) it.first.lead.z else -it.first.lead.index.toDouble() }))
+            .sortedWith(compareBy({ it.second }, { if (it.second == 3) it.first.all.minOf { word -> word.z } else -it.first.index.toDouble() }))
         val fadeIn = 1 - exp(-dt / 160)
         val fadeOut = 1 - exp(-dt / 60)
         val taken = ArrayList<Box>()
         for ((group, _) in ordered) {
             var clear = 1.0
-            if (group.lead.index != activeLead) {
+            if (group.index != activeLead) {
                 for (other in taken) clear = min(clear, 1 - 0.75 * min(1.0, covered(group.box, other) * 1.5))
             }
-            val previous = visibility[group.lead.index] ?: clear
+            val previous = visibility[group.index] ?: clear
             val shown = previous + (clear - previous) * if (clear < previous) fadeOut else fadeIn
-            visibility[group.lead.index] = shown
+            visibility[group.index] = shown
             group.all.forEach { it.alpha *= shown }
             // A word too faint to read does not hide the ones behind it.
             if (group.all.maxOf { it.alpha } > 0.12) taken += group.box
         }
+        visibility.keys.retainAll(groups.keys)
     }
 
     /** Backing vocals sit right under the lead as drawn, at its depth, side by side when there are several. */
     private fun glue(group: Group) {
-        if (group.members.isEmpty()) return
-        val lead = group.lead
-        for (member in group.members) {
-            val size = member.size!!
-            member.scale = lead.pointScale * member.fit
-            member.place(0.0, 0.0, size.width * member.scale, size.height * member.scale)
-        }
+        val members = group.all.filter { it.above != null }
+        val lead = members.firstOrNull()?.above ?: return
         val spacing = lead.height * 0.25
-        var left = lead.x - (group.members.sumOf { it.width } + spacing * (group.members.size - 1)) / 2
-        val y = lead.y + lead.height / 2 + lead.height * 0.1 + group.members.maxOf { it.height } / 2
-        for (member in group.members) {
+        var left = lead.x - (members.sumOf { it.width } + spacing * (members.size - 1)) / 2
+        val y = lead.y + lead.height / 2 + lead.height * 0.1 + members.maxOf { it.height } / 2
+        for (member in members) {
             member.place(left + member.width / 2, y, member.width, member.height)
-            member.turn = lead.turn
             left += member.width + spacing
         }
     }
