@@ -115,7 +115,7 @@ private fun BubbleColumn(title: Int, content: @Composable () -> Unit) =
     }
 
 @Composable
-private fun BubbleTitle(title: Int) =
+internal fun BubbleTitle(title: Int) =
     Text(stringResource(title), Modifier.padding(start = 8.dp), LocalContentColor.current.copy(alpha = 0.8f), style = lyricTextStyle(14.sp, 640), maxLines = 1)
 
 @Composable

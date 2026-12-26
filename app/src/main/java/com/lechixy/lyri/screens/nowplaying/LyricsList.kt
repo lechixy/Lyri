@@ -14,6 +14,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -126,7 +127,6 @@ private const val RESUME_FOLLOW_MS = 4_000L
 private const val SEEK_MS = 750L
 /** How long a tapped line may take to become the current one. */
 private const val SEEK_SHOWS_MS = 1_500L
-private val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** The site's scroll spring: stiffness 170, damping 23 (as a ratio of critical damping, 2·√170). */
 private val ScrollSpring = spring(stiffness = 170f, dampingRatio = 23f / (2f * sqrt(170f)), visibilityThreshold = 0.5f)
@@ -373,6 +373,7 @@ fun LyricsList(
                 val distance = abs(index - focus)
                 val shownAlpha by animateFloatAsState(if (picking) (if (picks.rows.contains(index)) 1f else 0.5f) else rowAlpha(distance, isActive, following), tween(STYLE_TRANSITION_MS), label = "row alpha")
                 val picked = picks != null && index in picks.rows
+                val mark = animateFloatAsState(if (picked) 1f else 0f, if (motionAllowed) spring(0.86f, 420f) else snap(), label = "picked")
                 // A line that is over stays sharp until its last effect has played out.
                 var trailing by remember(rows) { mutableStateOf(false) }
                 LaunchedEffect(isActive, rows) {
@@ -384,6 +385,14 @@ fun LyricsList(
                 val sharp = isActive || trailing || replaying != null
                 val rowModifier = Modifier.fillMaxWidth()
                     .zIndex(if (sharp) 1f else 0f)
+                    // Outside the layer below, which would cut the mark at the row's edges while it fades or is blurred.
+                    .drawBehind {
+                        val shown = mark.value.coerceIn(0f, 1f)
+                        if (shown == 0f) return@drawBehind
+                        lagFrame
+                        val out = Offset(10.dp.toPx(), 3.dp.toPx())
+                        drawRoundRect(accent.copy(alpha = 0.22f * shown), Offset(-out.x, lag.offset(index) - out.y), Size(size.width + 2 * out.x, size.height + 2 * out.y), CornerRadius(14.dp.toPx()))
+                    }
                     .graphicsLayer {
                         lagFrame // moved again on every step of the lag
                         translationY = lag.offset(index)
@@ -392,10 +401,6 @@ fun LyricsList(
                         // clip them, so alpha applies per draw and the last bit of blur is dropped.
                         if (sharp) compositingStrategy = CompositingStrategy.ModulateAlpha
                         renderEffect = if (!sharp && blurSupported && blurPx > 0.1f) BlurEffect(blurPx, blurPx, TileMode.Decal) else null
-                    }
-                    .drawBehind {
-                        val out = Offset(10.dp.toPx(), 3.dp.toPx())
-                        if (picked) drawRoundRect(accent.copy(alpha = 0.22f), -out, Size(size.width + 2 * out.x, size.height + 2 * out.y), CornerRadius(14.dp.toPx()))
                     }
                     .semantics(mergeDescendants = true) {
                         selected = if (picking) picked else isActive

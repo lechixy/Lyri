@@ -1,39 +1,45 @@
 package com.lechixy.lyri.screens.nowplaying
 
-import androidx.compose.runtime.getValue
-import com.lechixy.lyri.R
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.graphics.luminance
-import kotlin.math.abs
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.Modifier
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.lechixy.lyri.data.lyrics.LyricLine
-import com.lechixy.lyri.data.lyrics.LyricRow
-import org.junit.Rule
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import com.lechixy.lyri.data.lyrics.VocalLayer
-import com.lechixy.lyri.data.lyrics.splitBackingVocals
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.lechixy.lyri.R
+import com.lechixy.lyri.data.lyrics.LyricLine
+import com.lechixy.lyri.data.lyrics.LyricRow
+import com.lechixy.lyri.data.lyrics.VocalLayer
+import com.lechixy.lyri.data.lyrics.splitBackingVocals
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -58,6 +64,26 @@ class LyricsListTest {
 
         compose.onNodeWithText("second").assertIsSelected()
         compose.onNodeWithText("first").assertIsNotSelected()
+    }
+
+    /** The mark of a picked line has its full size from the first moment, though the line itself is faint and blurred. */
+    @Test fun aPickIsMarkedWhole() {
+        val picks = LinePicks()
+        compose.setContent { Box(Modifier.background(Color.Black).padding(40.dp).testTag("page")) { LyricsList(rows, { 5_000L }, Modifier.fillMaxSize(), accent = Color.White, picks = picks) } }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val row = compose.onNodeWithText("second").fetchSemanticsNode().boundsInRoot
+        val page = compose.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot
+        val step = with(compose.density) { 5.dp.toPx() }
+        picks.toggle(1)
+        val seen = List(16) {
+            compose.mainClock.advanceTimeByFrame()
+            val image = compose.onNodeWithTag("page").captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            val (inside, beside) = listOf(-step, step).map { image.getPixel((row.right + it - page.left).toInt(), (row.center.y - page.top).toInt()) and 255 }
+            assertEquals("frame $it", inside.toFloat(), beside.toFloat(), 4f)
+            inside
+        }
+        assertTrue("$seen", seen.first() < 25 && seen.last() > 35 && seen.zipWithNext().all { (a, b) -> b >= a - 2 })
     }
 
     /** Scrolling by hand stops the list following the song; the follow button brings it back. */

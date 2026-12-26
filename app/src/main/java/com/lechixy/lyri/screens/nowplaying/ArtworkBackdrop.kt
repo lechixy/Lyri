@@ -51,7 +51,7 @@ private fun Bitmap.fingerprint(): Int {
 private const val GRID = 12
 
 internal val Night = Color(0xFF05060B)
-private val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+internal val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 /** How long the list's sky takes to open into the tunnel, and back. */
 private const val TUNNEL_OPENS_MS = 900

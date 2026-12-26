@@ -199,10 +199,10 @@ class NowPlayingContentTest {
         val album = AlbumColors(androidx.compose.ui.graphics.Color(0xFFFFB74D), androidx.compose.ui.graphics.Color(0xFFFF8A80), androidx.compose.ui.graphics.Color(0xFFB3261E))
         val long = LyricCardContent(rows, timed.themes, "Çok uzun bir şarkı adı ki satıra sığmasın diye yazıldı", "Melike Şahin", album, art)
         val short = LyricCardContent(rows.take(1), timed.themes, "Mavi", "", album)
-        for ((name, content) in listOf("long" to long, "short" to short)) for (tall in listOf(false, true)) {
-            val card = lyricCard(content, tall)
-            assertEquals(if (tall) 1_920 else 1_080, card.height)
-            File(context.getExternalFilesDir(null), "card-$name-$tall.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        for ((name, content) in listOf("long" to long, "short" to short)) for (shape in CardShape.entries) {
+            val card = lyricCard(content, CardDesign(CardFrame(shape)), com.lechixy.lyri.data.effects.LyricEffects.load(context).sheet)
+            assertEquals(shape.height, card.height)
+            File(context.getExternalFilesDir(null), "card-$name-$shape.png").outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 

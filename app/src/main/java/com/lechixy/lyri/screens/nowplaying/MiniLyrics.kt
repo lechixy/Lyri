@@ -106,7 +106,8 @@ internal fun fittingType(row: LyricRow.Line, width: Float, height: Float): SungT
         return lead + backing
     }
     var type = SungType(maxOf(1f, height * 0.36f), 720, -0.025f, 1.25f)
+    fun breaksWords(type: SungType) = SungLayout.paint(type).let { paint -> row.line.text.split(' ').any { paint.measureText(it) > width } }
     val smallest = height * 0.1f
-    while (type.sizePx > smallest && heightOf(type) > height) type = type.copy(sizePx = type.sizePx * 0.92f)
+    while (type.sizePx > smallest && (heightOf(type) > height || breaksWords(type))) type = type.copy(sizePx = type.sizePx * 0.92f)
     return type
 }

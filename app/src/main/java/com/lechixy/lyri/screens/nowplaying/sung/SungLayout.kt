@@ -13,8 +13,8 @@ import com.lechixy.lyri.data.lyrics.LyricWord
 import kotlin.math.max
 import kotlin.math.min
 
-/** Type of a run of lyrics: [sizePx] on the screen, spacing in em. [atEnd] sets it against the side its lines end at, for a second singer. */
-data class SungType(val sizePx: Float, val weight: Int, val spacing: Float, val lineHeight: Float, val atEnd: Boolean = false)
+/** Type of a run of lyrics: [sizePx] on the screen, spacing in em. [atEnd] sets it against the side its lines end at, for a second singer; [centred] in the middle. */
+data class SungType(val sizePx: Float, val weight: Int, val spacing: Float, val lineHeight: Float, val atEnd: Boolean = false, val centred: Boolean = false)
 
 /** Text of one direction on one visual line, at [left] and [baseline]. */
 class Run(val start: Int, val end: Int, val left: Float, val width: Float, val baseline: Float, val line: Int, val rtl: Boolean) {
@@ -48,7 +48,7 @@ class SungLayout(val model: SungModel, val type: SungType, val width: Float, wra
     private val layout: StaticLayout = StaticLayout.Builder
         .obtain(model.text, 0, model.text.length, paint, layoutWidth(wrap))
         .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
-        .setAlignment(if (type.atEnd) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
+        .setAlignment(if (type.centred) Layout.Alignment.ALIGN_CENTER else if (type.atEnd) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
         .setIncludePad(false)
         .build()
     private val shift = if (wrap || model.text.isEmpty()) 0f else layout.getLineLeft(0)
@@ -142,6 +142,9 @@ class SungLayout(val model: SungModel, val type: SungType, val width: Float, wra
         val right = if (runs.first().rtl) runs.first().right else runs.last().right
         return if (right > left) Rect(left, top, right, bottom) else Rect(runs.minOf { it.left }, top, runs.maxOf { it.right }, bottom)
     }
+
+    /** The room that [start] until [end] takes on each line. */
+    fun boxes(start: Int, end: Int): List<Rect> = runs(start, end).groupBy { it.line }.map { (line, runs) -> Rect(runs.minOf { it.left }, lineTop(line), runs.maxOf { it.right }, lineTop(line) + lineHeight) }
 
     /** The tappable word at a point, or -1. */
     fun effectAt(x: Float, y: Float): Int {
