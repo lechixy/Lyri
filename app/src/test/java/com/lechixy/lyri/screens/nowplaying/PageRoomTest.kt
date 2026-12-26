@@ -9,8 +9,10 @@ class PageRoomTest {
     @Test fun wordsStandBesideTheSongInALyingPicture() {
         for ((width, height) in listOf(625.dp to 312.dp, 1_126.dp to 561.dp)) for (controls in listOf(true, false)) {
             val room = PageRoom(beside = true, controls, width, height)
-            assertTrue(room.cover >= 120.dp && room.cover < height)
-            assertTrue(room.words.left > room.song)
+            assertTrue(room.cover * room.scale >= 120.dp && room.cover < height)
+            assertTrue(room.words.left > room.song * room.scale)
+            // Everything of the song fits, at the distances it has in the app.
+            assertTrue((room.cover + SongTextHeight - if (controls) 0.dp else ControlsHeight + 8.dp) * room.scale <= height + 1.dp)
             assertTrue(room.words.right - room.words.left > width * 0.45f)
         }
     }

@@ -271,25 +271,19 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                 down = { if (!wide) TopBarHeight * bar.value else if (low) 0.dp else TopBarHeight / 2 * full.value },
                 song = {
                     // The cover starts under the app's name, and as much room is left below as the top bar takes above.
-                    if (wide) Column(Modifier.padding(start = SongStart, end = SongEnd, bottom = if (low) 0.dp else TopBarHeight).width(songWidth).notesTouches(reveal), verticalArrangement = Arrangement.Center) {
-                        if (low) Row(verticalAlignment = Alignment.CenterVertically) {
+                    val beside = Modifier.padding(start = SongStart, end = SongEnd, bottom = if (low) 0.dp else TopBarHeight).width(songWidth).notesTouches(reveal)
+                    val progress = @Composable { Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek, timeLeft = settings.timeLeft, rolling = settings.rollingDigits, onTimeLeft = actions.onTimeLeft) }
+                    val buttons = @Composable { SongControls(nowPlaying, timed, state.offsetMs, actions, accent, timing = timing) }
+                    if (!wide) SongRow(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), nowPlaying) { Cover(cover?.image, 12.dp, look, it.then(aura), actions.onCoverStyle) }
+                    else if (low) Column(beside, verticalArrangement = Arrangement.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Cover(cover?.image, 10.dp, look, Modifier.size(coverSize).then(aura), actions.onCoverStyle)
                             Spacer(Modifier.width(14.dp))
                             TrackInfo(nowPlaying, 18.sp, 1, Modifier.weight(1f))
-                        } else {
-                            Cover(cover?.image, 18.dp, look, Modifier.size(coverSize).then(aura), actions.onCoverStyle)
-                            Spacer(Modifier.height(28.dp))
-                            TrackInfo(nowPlaying, 27.sp, 2, Modifier.fillMaxWidth())
-                            Spacer(Modifier.height(8.dp))
                         }
-                        Progress(nowPlaying, positionProvider, frameTime, accent, onSeek = onSeek, timeLeft = settings.timeLeft, rolling = settings.rollingDigits, onTimeLeft = actions.onTimeLeft)
-                        if (!low) Spacer(Modifier.height(8.dp))
-                        SongControls(nowPlaying, timed, state.offsetMs, actions, accent, timing = timing)
-                    } else Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(cover?.image, 12.dp, look, Modifier.size(68.dp).then(aura), actions.onCoverStyle)
-                        Spacer(Modifier.width(16.dp))
-                        TrackInfo(nowPlaying, 20.sp, 1, Modifier.weight(1f))
-                    }
+                        progress()
+                        buttons()
+                    } else SongStack(beside, nowPlaying, { Cover(cover?.image, 18.dp, look, Modifier.size(coverSize).then(aura), actions.onCoverStyle) }, progress, buttons)
                 },
                 progress = {
                     if (!wide) Column(Modifier.fillMaxWidth().notesTouches(reveal).padding(start = 20.dp, end = 20.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -329,8 +323,6 @@ private fun Modifier.notesTouches(reveal: SongReveal) = pointerInput(reveal) {
 
 private val SongStart = 20.dp
 private val SongEnd = 28.dp
-/** What the title, the progress and the controls under the cover take at most. */
-private val SongTextHeight = 248.dp
 /** Lines longer than this wrap, so the song and its lyrics stay together in the middle of the page. */
 private val WidestList = 820.dp
 /** The room that a message takes in place of lyrics. */

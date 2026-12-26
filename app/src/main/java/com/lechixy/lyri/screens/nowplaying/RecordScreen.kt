@@ -1,9 +1,20 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
@@ -13,9 +24,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -51,11 +60,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -63,25 +72,38 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.playback.PlaybackCommand
 import com.lechixy.lyri.data.playback.positionAt
@@ -90,10 +112,19 @@ import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.LyricTextSize
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.data.settings.edgeLightLook
+import com.lechixy.lyri.recording.PlayedSound
+import com.lechixy.lyri.recording.VideoFile
+import com.lechixy.lyri.recording.VideoRecorder
+import com.lechixy.lyri.recording.soundConsent
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelLyrics
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The part of the lyrics to record, in their own time. */
 internal class Take(val startMs: Long, val endMs: Long) {
@@ -111,19 +142,27 @@ private const val ENDING_MS = 250L
 /** The cover needs a moment to be seen before it makes way for the words. */
 private const val OPENING_MS = 2_200L
 private const val STEP_MS = 1_000L
-private const val COUNT_MS = 900L
-/** How long the picture stays clean after the end, so that it is easy to cut there. */
-private const val STAYS_CLEAN_MS = 1_200L
+/** The shortest time between two of the video's pictures, a little under a sixtieth of a second. */
+private const val FRAME_MS = 16L
+/** How long a picture may take to be drawn into the video as well, at sixty a second. */
+private const val SLOW_MS = 9f
+/** Of 32767. Below this nothing was heard. */
+private const val SILENCE = 24
 /** A song that has stood still for so long was paused by someone, or never started. */
 private const val GIVES_UP_MS = 4_000L
 
 /** [Page] is Now Playing itself: the song, its progress and its controls with the words, but nothing of the app around them. */
 internal enum class RecordLook { Page, Tunnel, Lines, One, Record }
-/** [ratio] is the picture's height for its width. */
-internal enum class RecordShape(val ratio: Float) { Tall(16 / 9f), Portrait(5 / 4f), Square(1f), Wide(9 / 16f) }
+/** The video's size in pixels. */
+internal enum class RecordShape(val width: Int, val height: Int) {
+    Tall(1080, 1920), Portrait(1080, 1350), Square(1080, 1080), Wide(1920, 1080);
+
+    /** The picture's height for its width. */
+    val ratio get() = height / width.toFloat()
+}
 /** The song's own backdrop, black, or a green that a video app can take out to put another video behind the words. */
 internal enum class RecordGround { Song, Black, Green }
-private enum class RecordPhase { Ready, Counting, Running }
+private enum class RecordPhase { Ready, Running, Saving, Done }
 
 /** How the recording looks and runs. Null follows the user's settings. */
 internal data class RecordOptions(
@@ -131,8 +170,6 @@ internal data class RecordOptions(
     val shape: RecordShape = RecordShape.Tall,
     val ground: RecordGround = RecordGround.Song,
     val textSize: LyricTextSize? = null,
-    /** Seconds to count down; none starts at once. */
-    val countdown: Int = 3,
     /** The cover opens the video and makes way for the first word. */
     val opening: Boolean = false,
     /** The backdrop comes closer and moves with the words. */
@@ -148,12 +185,12 @@ internal data class RecordOptions(
     val pageTunnel: Boolean? = null,
     /** Whether that page has its playback controls. */
     val controls: Boolean = true,
+    /** Records what the music app plays, too. The system asks the user each time. */
+    val sound: Boolean = true,
 )
 
 /** Kept until the app ends, so that the next video starts out like the last one. */
 internal var lastRecordOptions = RecordOptions()
-/** The short side of a window that an upright or a lying picture may fill, for its long side. */
-private const val NEARLY = 0.7f
 private val RecordLook.showsSong get() = this == RecordLook.Record || this == RecordLook.Page
 private val ChromaGreen = Color(0xFF00B140)
 
@@ -177,8 +214,8 @@ private val RecordShape.margins: List<Float> get() = when (this) {
 internal val RecordShape.tunnelMargins: List<Float> get() = if (this == RecordShape.Tall) listOf(0.05f, 0.14f, 0.05f, 0.06f) else margins
 
 /**
- * A picture of the song without any controls, for the device's own screen recorder. It counts down, plays the [take] and
- * stops. What matters stays inside a picture of the chosen shape, in 9:16 clear of what video apps lay over it.
+ * Makes a video of the [take]: plays it, draws each picture of it into the file as well, and saves that in the gallery.
+ * The video has the chosen shape whatever the screen's is. In 9:16 what matters stays clear of what video apps lay over it.
  */
 @Composable
 internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettings, take: Take, actions: LyricsActions, onClose: () -> Unit) {
@@ -196,50 +233,115 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
     val opens = options.opening && !look.showsSong && cover != null
     val span by rememberUpdatedState(take.inSong(state.offsetMs, nowPlaying.durationMs, (if (opens) OPENING_MS else BEFORE_MS) + options.earlierMs, AFTER_MS + options.laterMs))
     var phase by remember { mutableStateOf(RecordPhase.Ready) }
-    var count by remember { mutableIntStateOf(0) }
+    var consent by remember { mutableStateOf<ActivityResult?>(null) }
+    var made by remember { mutableStateOf<MadeVideo?>(null) }
     TurnedDevice(options.shape == RecordShape.Wide)
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val layer = rememberGraphicsLayer()
 
-    fun stop() {
+    fun change(to: RecordOptions) {
+        options = to
+        lastRecordOptions = to
+    }
+    val askSound = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        consent = it
+        phase = RecordPhase.Running
+    }
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) askSound.launch(context.soundConsent())
+        else {
+            change(options.copy(sound = false))
+            Toast.makeText(context, R.string.record_no_microphone, Toast.LENGTH_LONG).show()
+        }
+    }
+    fun start() {
+        actions.onCommand(PlaybackCommand.Pause)
+        consent = null
+        if (!options.sound) phase = RecordPhase.Running
+        else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) askSound.launch(context.soundConsent())
+        else askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    /** What was recorded so far is thrown away. */
+    fun cancel() {
         actions.onCommand(PlaybackCommand.Pause)
         phase = RecordPhase.Ready
     }
-    BackHandler { if (phase == RecordPhase.Ready) onClose() else stop() }
-    LaunchedEffect(phase, if (phase == RecordPhase.Ready) span.first else -1) {
+    BackHandler(phase != RecordPhase.Saving) { if (phase == RecordPhase.Running) cancel() else onClose() }
+    // Out of sight nothing is drawn, so there would be a hole in the video.
+    LifecycleStartEffect(Unit) { onStopOrDispose { if (phase == RecordPhase.Running) cancel() } }
+    LaunchedEffect(phase == RecordPhase.Ready, if (phase == RecordPhase.Ready) span.first else -1) {
         fun position() = song.nowPlaying.positionAt(frameTime())
-        when (phase) {
-            RecordPhase.Ready -> {
-                actions.onSeek(span.first)
-                // Playing, the part goes round to show what the look is like.
-                while (true) {
-                    delay(500)
-                    if (song.nowPlaying.speed > 0f && position() !in span.first - 2_000..span.last) {
-                        actions.onSeek(span.first)
-                        delay(1_000)
-                    }
+        if (phase == RecordPhase.Ready) {
+            actions.onSeek(span.first)
+            // Playing, the part goes round to show what the look is like.
+            while (true) {
+                delay(500)
+                if (song.nowPlaying.speed > 0f && position() !in span.first - 2_000..span.last) {
+                    actions.onSeek(span.first)
+                    delay(1_000)
                 }
             }
-            RecordPhase.Counting -> {
-                actions.onCommand(PlaybackCommand.Pause)
-                actions.onSeek(span.first)
-                // Without a count the player still needs a moment to get there.
-                if (options.countdown == 0) delay(500)
-                for (left in options.countdown downTo 1) {
-                    count = left
-                    delay(COUNT_MS)
-                }
-                actions.onCommand(PlaybackCommand.Play)
-                phase = RecordPhase.Running
+        }
+        if (phase != RecordPhase.Running) return@LaunchedEffect
+        var sound: PlayedSound? = null
+        var file: VideoFile? = null
+        var recorder: VideoRecorder? = null
+        try {
+            actions.onCommand(PlaybackCommand.Pause)
+            actions.onSeek(span.first)
+            sound = consent?.let { PlayedSound.open(context, it) }
+            file = withContext(Dispatchers.IO) { VideoFile.create(context, listOfNotNull(nowPlaying.artist, nowPlaying.title).filter { it.isNotBlank() }.joinToString(" - ")) }
+            val video = VideoRecorder(options.shape.width, options.shape.height, sound?.record, file.file.fileDescriptor)
+            recorder = video
+            // The player needs a moment to get there.
+            delay(500)
+            actions.onCommand(PlaybackCommand.Play)
+            withTimeoutOrNull(GIVES_UP_MS) { while (song.nowPlaying.speed == 0f || position() !in span) delay(10) } ?: error("The player did not start")
+            var still = 0L
+            var before = withFrameMillis { it }
+            var next = 0L
+            var cost = 0f
+            while (position() < span.last && still < GIVES_UP_MS) {
+                val now = withFrameMillis { it }
+                still = if (song.nowPlaying.speed > 0f) 0 else still + now - before
+                before = now
+                // A display may be faster than a video is.
+                if (now < next || layer.size.width == 0) continue
+                // Half the pictures at an even pace look better than as many as a slow device manages.
+                val pace = if (cost > SLOW_MS) FRAME_MS * 2 else FRAME_MS
+                next = maxOf(next + pace, now + pace / 2)
+                val began = System.nanoTime()
+                video.draw { canvas -> canvas.drawPicture(layer, options.shape, density) }
+                cost += ((System.nanoTime() - began) / 1_000_000f - cost) * 0.1f
             }
-            RecordPhase.Running -> {
-                var still = 0L
-                while (position() < span.last && still < GIVES_UP_MS) {
-                    delay(50)
-                    still = if (song.nowPlaying.speed > 0f) 0 else still + 50
-                }
-                actions.onCommand(PlaybackCommand.Pause)
-                delay(STAYS_CLEAN_MS)
-                phase = RecordPhase.Ready
+            check(still < GIVES_UP_MS) { "The song stopped" }
+            actions.onCommand(PlaybackCommand.Pause)
+            phase = RecordPhase.Saving
+            recorder = null
+            val kept = file
+            // Once it is complete it is kept, whatever becomes of this screen.
+            withContext(NonCancellable + Dispatchers.IO) {
+                video.finish()
+                kept.keep()
             }
+            file = null
+            made = MadeVideo(kept.uri, silent = sound != null && video.loudest < SILENCE)
+            phase = RecordPhase.Done
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w("RecordScreen", "No video", error)
+            Toast.makeText(context, R.string.record_failed, Toast.LENGTH_LONG).show()
+            actions.onCommand(PlaybackCommand.Pause)
+            phase = RecordPhase.Ready
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) {
+                recorder?.abandon()
+                file?.discard()
+            }
+            sound?.close()
         }
     }
 
@@ -248,37 +350,83 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
             val ready = phase == RecordPhase.Ready
             val ratio = options.shape.ratio
             val width = minOf(maxWidth, maxHeight / ratio)
-            // A window longer than the picture, or a tablet's that is only a little shorter, is filled all the same; what is cut off holds nothing that matters.
-            val fills = if (options.shape == RecordShape.Tall) maxWidth <= maxHeight * NEARLY else options.shape == RecordShape.Wide && maxHeight <= maxWidth * NEARLY
             val lying = maxWidth > maxHeight
             // Beside the picture where there is room for it, else over its end, where the picture makes way if it can.
             val side = (maxWidth - width) / 2
             val beside = side >= 320.dp
-            val away by animateFloatAsState(if (ready && !beside && !fills) -1f else 0f, if (motion) spring(0.9f, 260f) else snap(), label = "away")
-            val wideNow by animateDpAsState(if (fills) maxWidth else width, if (motion) spring(0.92f, 240f) else snap(), label = "width")
-            val highNow by animateDpAsState(if (fills) maxHeight else width * ratio, if (motion) spring(0.92f, 240f) else snap(), label = "height")
-            Box(Modifier.align(if (lying) BiasAlignment(away, 0f) else BiasAlignment(0f, away)).size(wideNow, highNow), Alignment.Center) {
-                Picture(state, lyrics, settings, options, look, pageTunnel, take, span, opens && !ready, frameTime, cover, album, motion)
+            val panel = phase == RecordPhase.Ready || phase == RecordPhase.Done
+            val away by animateFloatAsState(if (panel && !beside) -1f else 0f, if (motion) spring(0.9f, 260f) else snap(), label = "away")
+            val wideNow by animateDpAsState(width, if (motion) spring(0.92f, 240f) else snap(), label = "width")
+            val highNow by animateDpAsState(width * ratio, if (motion) spring(0.92f, 240f) else snap(), label = "height")
+            val filmed = if (phase != RecordPhase.Running) Modifier else Modifier.drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            }
+            Box(Modifier.align(if (lying) BiasAlignment(away, 0f) else BiasAlignment(0f, away)).size(wideNow, highNow).testTag("picture"), Alignment.Center) {
+                Box(Modifier.fillMaxSize().then(filmed)) { Picture(state, lyrics, settings, options, look, pageTunnel, take, span, opens && !ready, frameTime, cover, album, motion) }
                 if (ready && options.guide && options.shape == RecordShape.Tall) CoveredGuide()
-                AnimatedVisibility(phase == RecordPhase.Counting && options.countdown > 0, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
-                    AnimatedContent(
-                        count, label = "countdown", contentAlignment = Alignment.Center,
-                        transitionSpec = { (fadeIn(tween(140)) + scaleIn(spring(0.6f, 380f), if (motion) 1.7f else 1f)) togetherWith (fadeOut(tween(160)) + scaleOut(tween(200), if (motion) 0.6f else 1f)) },
-                    ) { if (it > 0) Text("$it", Modifier.testTag("countdown"), style = lyricTextStyle(132.sp, 760)) }
-                }
             }
             // The words cannot be scrolled out of the picture. While it records, a touch ends that.
-            val recording = !ready
-            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = if (recording) stringResource(R.string.record_stop) else null) { if (recording) stop() })
+            val recording = phase == RecordPhase.Running
+            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = if (recording) stringResource(R.string.record_stop) else null) { if (recording) cancel() })
             val room = if (beside) minOf(side, 444.dp) else if (lying) maxWidth * 0.5f else 480.dp
             AnimatedVisibility(ready, Modifier.align(if (lying) Alignment.CenterEnd else Alignment.BottomCenter), fadeIn(tween(220)), fadeOut(tween(160))) {
-                Panel(options.copy(look = look, pageTunnel = pageTunnel), settings, lyrics.tunnel.isNotEmpty(), cover != null, span, album.primary, Modifier.widthIn(max = room).heightIn(max = if (lying) maxHeight else maxHeight * 0.6f), {
-                    options = it
-                    lastRecordOptions = it
-                }, onClose) { phase = RecordPhase.Counting }
+                Panel(options.copy(look = look, pageTunnel = pageTunnel), settings, lyrics.tunnel.isNotEmpty(), cover != null, span, album.primary, Modifier.widthIn(max = room).heightIn(max = if (lying) maxHeight else maxHeight * 0.6f), ::change, onClose, ::start)
+            }
+            made?.let {
+                AnimatedVisibility(phase == RecordPhase.Done, Modifier.align(if (lying) Alignment.CenterEnd else Alignment.BottomCenter), fadeIn(tween(220)), fadeOut(tween(160))) {
+                    MadePanel(it, span, album.primary, Modifier.widthIn(max = room), onClose) { phase = RecordPhase.Ready }
+                }
             }
         }
     } }
+}
+
+/** A video in the gallery; [silent] if the music app let none of its sound be recorded. */
+private class MadeVideo(val uri: Uri, val silent: Boolean)
+
+/** Draws what the screen last showed of the picture, at the video's own size. */
+private fun android.graphics.Canvas.drawPicture(layer: GraphicsLayer, shape: RecordShape, density: Density) {
+    val scale = shape.width / layer.size.width.toFloat()
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(this), Size(shape.width.toFloat(), shape.height.toFloat())) {
+        drawRect(Color.Black)
+        scale(scale, scale, Offset.Zero) { drawLayer(layer) }
+    }
+}
+
+private fun Modifier.panel(accent: Color): Modifier {
+    val shape = RoundedCornerShape(28.dp)
+    return safeDrawingPadding().padding(12.dp).border(1.dp, accent.copy(alpha = 0.28f), shape).clip(shape).background(mixOklab(Night, accent, 0.2f).copy(alpha = 0.96f))
+}
+
+/** What can be done with the video that was made. */
+@Composable
+private fun MadePanel(made: MadeVideo, span: LongRange, accent: Color, modifier: Modifier, onClose: () -> Unit, onAgain: () -> Unit) = Column(
+    modifier.panel(accent).padding(16.dp), Arrangement.spacedBy(10.dp),
+) {
+    val context = LocalContext.current
+    fun open(intent: Intent) = try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.record_no_app, Toast.LENGTH_SHORT).show()
+    }
+    Text(stringResource(R.string.record_saved), style = lyricTextStyle(19.sp, 700))
+    Text(
+        if (made.silent) stringResource(R.string.record_silent, formatTime(span.first)) else stringResource(R.string.record_saved_where),
+        color = LocalContentColor.current.copy(alpha = 0.74f), style = lyricTextStyle(13.5.sp, 520).copy(letterSpacing = 0.em, lineHeight = 1.4.em),
+    )
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+        Button({
+            val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, made.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(null, made.uri)
+            open(Intent.createChooser(send, null))
+        }, Modifier.weight(1f)) { Text(stringResource(R.string.action_share)) }
+        FilledTonalButton({ open(Intent(Intent.ACTION_VIEW).setDataAndType(made.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }, Modifier.weight(1f)) { Text(stringResource(R.string.record_watch)) }
+    }
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        TextButton(onAgain) { Text(stringResource(R.string.record_again)) }
+        TextButton(onClose) { Text(stringResource(R.string.action_close)) }
+    }
 }
 
 /** Lies the device down while it is [lying]; larger screens stay as they are held. */
@@ -310,8 +458,7 @@ private fun Panel(
     options: RecordOptions, settings: LyriSettings, tunnel: Boolean, cover: Boolean, span: LongRange, accent: Color, modifier: Modifier,
     onOptions: (RecordOptions) -> Unit, onClose: () -> Unit, onStart: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    Column(modifier.safeDrawingPadding().padding(12.dp).border(1.dp, accent.copy(alpha = 0.28f), shape).clip(shape).background(mixOklab(Night, accent, 0.2f).copy(alpha = 0.96f))) {
+    Column(modifier.panel(accent)) {
         val quiet = LocalContentColor.current.copy(alpha = 0.74f)
         val small = lyricTextStyle(13.5.sp, 520).copy(letterSpacing = 0.em, lineHeight = 1.4.em)
         val scroll = rememberScrollState()
@@ -358,8 +505,6 @@ private fun Panel(
             Choices { LyricTextSize.entries.forEach { size ->
                 Choice(stringResource(size.label), (options.textSize ?: settings.textSize) == size, accent) { onOptions(options.copy(textSize = size)) }
             } }
-            BubbleTitle(R.string.record_countdown)
-            Choices { for (from in listOf(0, 3, 5)) Choice(if (from == 0) stringResource(R.string.option_off) else "$from", options.countdown == from, accent) { onOptions(options.copy(countdown = from)) } }
             Column {
                 if (cover && options.look?.showsSong != true) SwitchRow(stringResource(R.string.record_opening), options.opening) { onOptions(options.copy(opening = it)) }
                 if (options.ground != RecordGround.Green) SwitchRow(stringResource(R.string.record_camera), options.camera) { onOptions(options.copy(camera = it)) }
@@ -368,6 +513,11 @@ private fun Panel(
                 SwitchRow(stringResource(R.string.record_mark), options.mark) { onOptions(options.copy(mark = it)) }
                 if (options.shape == RecordShape.Tall) SwitchRow(stringResource(R.string.record_guide), options.guide) { onOptions(options.copy(guide = it)) }
             }
+            SwitchRow(stringResource(R.string.record_sound), options.sound) { onOptions(options.copy(sound = it)) }
+            Text(
+                if (options.sound) stringResource(R.string.record_sound_note) else stringResource(R.string.record_span, formatTime(span.first), formatTime(span.last)),
+                Modifier.padding(horizontal = 8.dp), quiet, style = small,
+            )
             BubbleTitle(R.string.record_part)
             Stepper(stringResource(R.string.record_from), formatTime(span.first), { onOptions(options.copy(earlierMs = options.earlierMs + STEP_MS)) }.takeIf { span.first > 0 }) {
                 onOptions(options.copy(earlierMs = options.earlierMs - STEP_MS))
@@ -375,7 +525,6 @@ private fun Panel(
             Stepper(stringResource(R.string.record_to), formatTime(span.last), { onOptions(options.copy(laterMs = options.laterMs - STEP_MS)) }.takeIf { options.laterMs > 0 }) {
                 onOptions(options.copy(laterMs = options.laterMs + STEP_MS))
             }
-            Text(stringResource(R.string.record_span, formatTime(span.first), formatTime(span.last)), color = quiet, style = small)
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp, Alignment.End), Alignment.CenterVertically) {
             TextButton(onClose) { Text(stringResource(R.string.action_close)) }
@@ -473,7 +622,7 @@ private fun Picture(
                 val pulsing = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
                 PagePicture(
                     pageRoom, nowPlaying, settings, state.offsetMs, options.controls, frameTime, album.primary,
-                    cover = { radius, size -> Cover(cover?.image, radius, pulsing, Modifier.size(size).coverAura(album, !paused, motion, frameTime, pulse, pulsing::round)) },
+                    cover = { radius, size -> Cover(cover?.image, radius, pulsing, size.coverAura(album, !paused, motion, frameTime, pulse, pulsing::round)) },
                 ) { room ->
                     if (pageTunnel) TunnelLyrics(lyrics.tunnel, lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize())
                     else LyricsList(lyrics.rows, position, Modifier.fillMaxSize(), lyrics.themes, album.primary, motion, particles, room, romanized = lyrics.romanized, translated = lyrics.translated)

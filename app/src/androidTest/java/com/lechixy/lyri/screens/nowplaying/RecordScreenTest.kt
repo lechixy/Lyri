@@ -46,6 +46,19 @@ import com.lechixy.lyri.data.playback.PlaybackOrigin
 import com.lechixy.lyri.data.playback.positionAt
 import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.theme.LyriTheme
+import android.content.ContentUris
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.MediaMetadataRetriever
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
+import android.util.Log
+import androidx.compose.ui.test.onAllNodesWithText
+import kotlin.math.PI
+import kotlin.math.sin
+import org.junit.After
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,7 +92,13 @@ class RecordScreenTest {
     }
 
     @Before fun startAnew() {
-        lastRecordOptions = RecordOptions()
+        lastRecordOptions = RecordOptions(sound = false)
+        forget()
+    }
+
+    @After fun forget() {
+        // Also those that a test which broke off left unfinished.
+        context.contentResolver.delete(videos, Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) })
     }
 
     private val asked = mutableListOf<PlaybackCommand>()
@@ -104,7 +123,7 @@ class RecordScreenTest {
         compose.setContent {
             val metrics = context.resources.displayMetrics
             val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
-            CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density, 1f), LocalActivity provides null) {
                 LyriTheme(darkTheme = true) { Box(Modifier.requiredSize(widthDp.dp, heightDp.dp).testTag("page")) {
                     NowPlayingContent(NowPlayingUiState.Playing(song, lyrics), LyriSettings(tunnel = false), actions) {}
                 } }
@@ -142,27 +161,16 @@ class RecordScreenTest {
             run(700)
             asked.clear()
             compose.onNodeWithText(text(R.string.record_start)).performClick()
-            run(700)
-            // Nothing but the count is over the picture, and the song waits at the start of the part.
-            compose.onNodeWithTag("countdown").assertIsDisplayed()
-            compose.onNodeWithText(text(R.string.record_start)).assertDoesNotExist()
-            assertEquals(0f, song.speed, 0f)
-            if (look == "lines") capture("record-$name-count")
-            run(2_400)
+            run(300)
             assertEquals(PlaybackCommand.Pause, asked.first())
-            val from = (asked[1] as PlaybackCommand.SeekTo).positionMs
-            assertEquals(PlaybackCommand.Play, asked.last())
+            val from = asked.filterIsInstance<PlaybackCommand.SeekTo>().last().positionMs
             assertTrue("$from", from % 3_000 == 2_000L)
-            var waited = 0
-            while (now() < from + 2_300 && waited < 12_000) { run(160); waited += 160 }
-            compose.onNodeWithTag("countdown").assertDoesNotExist()
-            capture("record-$name-$look")
-            // It stops by itself after the last line, and only then do the controls come back.
-            while (asked.last() != PlaybackCommand.Pause && waited < 24_000) { run(160); waited += 160 }
-            assertEquals(PlaybackCommand.Pause, asked.last())
-            assertTrue("${now()}", now() in from + 4_600..from + 5_600)
             compose.onNodeWithText(text(R.string.record_start)).assertDoesNotExist()
-            run(1_800)
+            saved()
+            assertEquals(PlaybackCommand.Pause, asked.last())
+            check("$name-$look", RecordShape.Tall, 4_400L..5_600L)
+            compose.onNodeWithText(text(R.string.record_again)).performClick()
+            run(700)
             compose.onNodeWithText(text(R.string.record_start)).assertIsDisplayed()
         }
         compose.onNodeWithText(text(R.string.action_close)).performClick()
@@ -174,23 +182,24 @@ class RecordScreenTest {
     /** Every shape, ground and look can be recorded, with the cover first if it is wanted. */
     @Test fun itIsMadeToMeasure() = made(
         "square" to RecordOptions(RecordLook.Lines, RecordShape.Square, RecordGround.Black, title = true), "portrait" to RecordOptions(RecordLook.Record, RecordShape.Portrait),
-        "wide-record" to RecordOptions(RecordLook.Record, RecordShape.Wide, countdown = 0),
+        "wide-record" to RecordOptions(RecordLook.Record, RecordShape.Wide),
     )
 
     @Test fun itOpensWithTheCover() = made(
-        "wide" to RecordOptions(RecordLook.One, RecordShape.Wide, opening = true), "one" to RecordOptions(RecordLook.One, opening = true, countdown = 0, title = true),
+        "wide" to RecordOptions(RecordLook.One, RecordShape.Wide, opening = true), "one" to RecordOptions(RecordLook.One, opening = true, title = true),
         "green" to RecordOptions(RecordLook.Tunnel, ground = RecordGround.Green, mark = false),
     )
 
     /** Now Playing without the app around it, upright and lying. */
     @Test fun thePageItselfIsRecorded() = made(
-        "page-tunnel" to RecordOptions(RecordLook.Page, pageTunnel = true), "page-list" to RecordOptions(RecordLook.Page, pageTunnel = false, countdown = 0),
-        "page-wide" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide, countdown = 0),
-        "page-wide-list" to RecordOptions(RecordLook.Page, pageTunnel = false, controls = false, shape = RecordShape.Wide, countdown = 0),
+        "page-tunnel" to RecordOptions(RecordLook.Page, pageTunnel = true), "page-list" to RecordOptions(RecordLook.Page, pageTunnel = false),
+        "page-wide" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide),
+        "page-wide-list" to RecordOptions(RecordLook.Page, pageTunnel = false, controls = false, shape = RecordShape.Wide),
     )
 
-    /** A tablet's window is filled, though it is a little shorter than the picture. */
-    @Test fun thePageFillsATablet() = made("page-tablet" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide, countdown = 0), lying = 1_280 to 800)
+    @Test fun aTabletRecordsItToo() = made(
+        "page-tablet" to RecordOptions(RecordLook.Page, pageTunnel = true, shape = RecordShape.Wide), "page-tablet-tall" to RecordOptions(RecordLook.Page, pageTunnel = false), lying = 1_280 to 800,
+    )
 
     private fun made(vararg recordings: Pair<String, RecordOptions>, lying: Pair<Int, Int> = 860 to 400) {
         var round by mutableStateOf(0)
@@ -209,27 +218,104 @@ class RecordScreenTest {
             }
         }
         for ((name, options) in recordings) {
-            lastRecordOptions = options
-            wide = options.shape == RecordShape.Wide
+            lastRecordOptions = options.copy(sound = false)
+            wide = options.shape == RecordShape.Wide || lying.first > 1_000
             round++
             run(1_200)
             capture("record-made-$name-ready")
             asked.clear()
             compose.onNodeWithText(text(R.string.record_start)).performClick()
-            run(500)
-            val from = (asked[1] as PlaybackCommand.SeekTo).positionMs
+            run(300)
+            val from = asked.filterIsInstance<PlaybackCommand.SeekTo>().last().positionMs
             assertEquals(name, if (options.opening) 6_800L else 8_000L, from)
-            if (options.countdown == 0) compose.onNodeWithTag("countdown").assertDoesNotExist() else run(2_700)
-            var waited = 0
-            while (now() < from + 1_100 && waited < 9_000) { run(96); waited += 96 }
-            if (options.opening) capture("record-made-$name-opens")
-            while (now() < 10_300 && waited < 12_000) { run(96); waited += 96 }
-            assertEquals(1f, song.speed, 0f)
-            capture("record-made-$name")
-            compose.onNodeWithTag("page").performTouchInput { down(center); up() }
-            run(500)
-            assertEquals(0f, song.speed, 0f)
+            saved()
+            check("made-$name", options.shape, if (options.opening) 5_500L..6_800L else 4_400L..5_600L)
         }
+    }
+
+    private val videos = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+    /** Waits until the video is there. */
+    private fun saved() {
+        var waited = 0
+        // While the system asks its question there is no page to look at.
+        fun there() = try { compose.onAllNodesWithText(text(R.string.record_saved)).fetchSemanticsNodes().isNotEmpty() } catch (_: IllegalStateException) { false }
+        while (!there() && waited < 25_000) { run(160); waited += 160 }
+        run(400)
+        compose.onNodeWithText(text(R.string.record_saved)).assertIsDisplayed()
+    }
+
+    /** The newest video has the [shape] and is as long as its part; some of its pictures stay on the device. Then it is deleted. */
+    private fun check(name: String, shape: RecordShape, lasts: LongRange, sound: Boolean = false) {
+        val uri = context.contentResolver.query(videos, arrayOf(MediaStore.Video.Media._ID), null, null, "${MediaStore.Video.Media._ID} DESC")!!.use {
+            assertTrue("no video", it.moveToFirst())
+            ContentUris.withAppendedId(videos, it.getLong(0))
+        }
+        MediaMetadataRetriever().use { video ->
+            video.setDataSource(context, uri)
+            fun number(key: Int) = video.extractMetadata(key)!!.toLong()
+            assertEquals(shape.width.toLong(), number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
+            assertEquals(shape.height.toLong(), number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT))
+            val length = number(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            val pictures = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)
+            Log.i("RecordScreenTest", "$name: $length ms, $pictures pictures")
+            // An emulator draws and packs without help from its hardware, so the ends come late and pictures are few.
+            assertTrue("$name lasts $length", length in lasts.first - 1_000..lasts.last + 700)
+            assertTrue("$name has $pictures pictures", pictures > 5)
+            assertEquals(sound, video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) != null)
+            for ((part, at) in listOf("a" to 700L, "b" to length / 2)) {
+                val picture = video.getFrameAtTime(at * 1_000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+                File(context.getExternalFilesDir(null), "video-$name-$part.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                val colors = (0 until 400).map { picture.getPixel(picture.width * (it % 20) / 20, picture.height * (it / 20) / 20) }.toSet()
+                assertTrue("$name $part is empty", colors.size > 1)
+            }
+        }
+        context.contentResolver.delete(uri, null, null)
+    }
+
+    /** The song's sound is in the video. The system's question is answered beforehand. */
+    @Test fun itHasTheSound() {
+        val shell = InstrumentationRegistry.getInstrumentation().uiAutomation
+        for (command in listOf("pm grant ${context.packageName} android.permission.RECORD_AUDIO", "appops set ${context.packageName} PROJECT_MEDIA allow")) {
+            ParcelFileDescriptor.AutoCloseInputStream(shell.executeShellCommand(command)).use { it.readBytes() }
+        }
+        val rate = 48_000
+        val tone = ShortArray(rate * 2) { (sin(it / 2 * 2 * PI * 440 / rate) * 12_000).toInt().toShort() }
+        val player = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(tone.size * 2).setTransferMode(AudioTrack.MODE_STATIC).build()
+        player.write(tone, 0, tone.size)
+        player.setLoopPoints(0, rate, -1)
+        player.play()
+        try {
+            lastRecordOptions = RecordOptions(RecordLook.Lines, sound = true)
+            show(400, 860)
+            open()
+            compose.onNodeWithText(text(R.string.record_start)).performClick()
+            saved()
+            compose.onNodeWithText(text(R.string.record_saved_where)).assertIsDisplayed()
+            check("sound", RecordShape.Tall, 4_400L..5_900L, sound = true)
+        } finally {
+            player.release()
+        }
+    }
+
+    /** The song in a recording stands as it does in the app: the same distances, in proportion. */
+    @Test fun thePageLooksLikeTheApp() {
+        lastRecordOptions = RecordOptions(RecordLook.Page, shape = RecordShape.Wide, sound = false)
+        show(1_280, 800)
+        fun distances(): List<Float> {
+            val title = compose.onNodeWithText(song.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val time = compose.onNodeWithText("0:36", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            return listOf((time.top - title.bottom) / title.height, time.height / title.height)
+        }
+        compose.mainClock.advanceTimeBy(500)
+        val app = distances()
+        open()
+        run(600)
+        val recorded = distances()
+        app.zip(recorded).forEach { (one, other) -> assertEquals("$app $recorded", one, other, 0.06f) }
     }
 
     @Test fun onAPhone() = walk("phone", 400, 860)
@@ -239,12 +325,15 @@ class RecordScreenTest {
         show(400, 860)
         open()
         compose.onNodeWithText(text(R.string.record_start)).performClick()
-        run(3_300)
+        run(2_000)
         assertEquals(1f, song.speed, 0f)
         compose.onNodeWithTag("page").performTouchInput { down(center); up() }
         run(600)
         assertEquals(0f, song.speed, 0f)
         compose.onNodeWithText(text(R.string.record_start)).assertIsDisplayed()
+        // Nothing is left of it.
+        run(600)
+        context.contentResolver.query(videos, null, Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }, null)!!.use { assertEquals(0, it.count) }
     }
 
     /** A player that cannot be moved to the lines cannot be recorded that way. */

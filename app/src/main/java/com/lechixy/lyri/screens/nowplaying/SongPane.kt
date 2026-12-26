@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -146,6 +148,32 @@ private fun rememberAppSymbol(origin: PlaybackOrigin): Painter {
         }
     }
     return symbol ?: painterResource(R.drawable.ic_music_note)
+}
+
+/** The song as it stands beside its lyrics, here and in recordings: its cover, details and progress, with the [controls] under them if there are any. */
+@Composable
+internal fun SongStack(modifier: Modifier, nowPlaying: NowPlaying, cover: @Composable () -> Unit, progress: @Composable () -> Unit, controls: (@Composable () -> Unit)?) =
+    Column(modifier, Arrangement.Center) {
+        cover()
+        Spacer(Modifier.height(28.dp))
+        TrackInfo(nowPlaying, 27.sp, 2, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        progress()
+        if (controls != null) {
+            Spacer(Modifier.height(8.dp))
+            controls()
+        }
+    }
+
+/** What the title, the progress and the controls under the cover take at most. */
+internal val SongTextHeight = 248.dp
+
+/** The song as it stands above its lyrics. */
+@Composable
+internal fun SongRow(modifier: Modifier, nowPlaying: NowPlaying, cover: @Composable (Modifier) -> Unit) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    cover(Modifier.size(68.dp))
+    Spacer(Modifier.width(16.dp))
+    TrackInfo(nowPlaying, 20.sp, 1, Modifier.weight(1f))
 }
 
 /** Slides from where the last song was to where this one is instead of jumping. */
