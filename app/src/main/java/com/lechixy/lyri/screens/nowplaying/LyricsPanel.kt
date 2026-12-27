@@ -129,6 +129,8 @@ class LyricsActions(
     /** Whether the music app of this package keeps its sound from being recorded. */
     val onSilentPlayer: (String, Boolean) -> Unit = { _, _ -> },
     val onTunnelWords: (TunnelWords) -> Unit = {},
+    /** Realistic rain or snow ran too slowly. */
+    val onWeatherSlow: () -> Unit = {},
 )
 
 /**

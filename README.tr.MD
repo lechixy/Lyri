@@ -46,7 +46,7 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Tünelde uç:** sözlerin kelime kelime üzerine geldiği tam ekran görünüm. İstersen her mısra, editlerdeki gibi söylendikçe ortada tamamlanır.
 - **Plağı koy:** kapağa dokun; dönen bir plağa veya resimli plağa dönüşsün, iğnesi şarkıyı takip etsin.
 - **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak. Şiddetini ve kapladığı yeri üst çubuktan ayarla.
-- **Şarkının havasını gör:** sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında camda yağmur, kıvılcım veya kar.
+- **Şarkının havasını gör:** sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında camdan süzülüp ışığı kıran damlalar, kıvılcım veya buzlanmayla gelen kar. Kar kapağın üstünde birikip kayar, yağmur kapaktan damlar.
 - **Kelimeyi hisset:** titreşim motoru olan cihazlarda temalı kelimeler söylenirken titreşebilir: kalp atar, gök gürler. Sen açana kadar kapalıdır.
 - **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler. Okunuş da sözler gibi söylenen kelimeyle aydınlanır.
 - **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi; dilleri karışık şarkılarda da çalışır. Tünelde, küçük kartta ve paylaştığın görsellerde de, seçtiğin dilde yanında. Üst çubuktan veya ayarlardan sen açana kadar kapalıdır.

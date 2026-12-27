@@ -103,6 +103,7 @@ import com.lechixy.lyri.data.settings.edgeLightLook
 import com.lechixy.lyri.screens.nowplaying.motion.WordHaptics
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
+import com.lechixy.lyri.screens.nowplaying.weather.rememberWeather
 import com.lechixy.lyri.screens.settings.SettingsViewModel
 import com.lechixy.lyri.util.openNotificationAccess
 import kotlin.math.sqrt
@@ -123,7 +124,7 @@ fun NowPlayingScreen(settings: SettingsViewModel = hiltViewModel(), page: NowPla
         LyricsActions(
             settings::setTunnel, settings::setTunnelSlow, settings::setTunnelBackdrop, settings::setStarSync, settings::setSongInfo,
             session::send, session::seekTo, session::shiftLyrics, session::resetLyricsTiming, session::openSearch, page.favorites, page::toggleFavorite, settings::setEdgeLight, settings::setTranslate, settings::setTimeLeft,
-            settings::setFullscreenInfo, settings::setCoverStyle, settings::setSilentPlayer, settings::setTunnelWords,
+            settings::setFullscreenInfo, settings::setCoverStyle, settings::setSilentPlayer, settings::setTunnelWords, settings::setWeatherSlow,
         )
     }
     // The small window shows its own lyrics over the page.
@@ -188,7 +189,8 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     var take by remember(nowPlaying.songKey(), (state.lyrics as? LyricsUiState.Timed)?.rows) { mutableStateOf<Take?>(null) }
     if (settings.wordHaptics && take == null) WordHaptics((state.lyrics as? LyricsUiState.Timed)?.rows, playing) { positionProvider() - state.offsetMs }
     val pulse = { wordPulse(words, positionProvider() - state.offsetMs) }
-    val look = rememberCoverLook(settings.coverStyle, album, playing, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) positionProvider().toFloat() / nowPlaying.durationMs else 0f }
+    val weather = rememberWeather(settings, actions.onWeatherSlow)
+    val look = rememberCoverLook(settings.coverStyle, album, playing, motion, frameTime, pulse, weather.cover(mood.takeIf { settings.songMood && dark })) { if (nowPlaying.durationMs > 0) positionProvider().toFloat() / nowPlaying.durationMs else 0f }
     val aura = Modifier.coverAura(album, playing, motion, frameTime, pulse, look::round)
     val timing = remember(nowPlaying.songKey()) { mutableStateOf(false) }
 
@@ -199,7 +201,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
     // Full screen remembers on its own whether the song's details show.
     val details = if (page.fullscreen) settings.fullscreenInfo else settings.songInfo
     val edge = EdgeLightState(settings.edgeLightLook, !details, frameTime, pulse)
-    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge, mood.takeIf { settings.songMood }) {
+    val backdrop = rememberUpdatedState(BackdropState(cover?.image, album.takeIf { cover != null }, tunnel, settings.tunnelBackdrop, dark, motion, nowPlaying.speed == 0f, edge, mood.takeIf { settings.songMood }, weather) {
         val rows = (state.lyrics as? LyricsUiState.Timed)?.rows
         if (nowPlaying.speed == 0f) PAUSED_STARS
         else if (rows == null || tunnel || !settings.starSync) 1.0 else starSpeed(rows, positionProvider() - state.offsetMs)

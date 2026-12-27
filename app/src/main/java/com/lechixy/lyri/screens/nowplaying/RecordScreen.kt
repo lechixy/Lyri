@@ -121,6 +121,7 @@ import com.lechixy.lyri.recording.soundConsent
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelLyrics
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
+import com.lechixy.lyri.screens.nowplaying.weather.rememberWeather
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -609,6 +610,9 @@ private fun Picture(
     // On the page it is as quiet as beside the song's details everywhere.
     val edge = EdgeLightState(settings.edgeLightLook, bare = look != RecordLook.Page, frameTime, pulse)
     val moves = options.camera && motion
+    val weather = rememberWeather(settings)
+    // Not in front of a plain ground, which has no weather either.
+    val onCover = weather.cover(mood.takeIf { settings.songMood && options.ground != RecordGround.Green && (options.ground != RecordGround.Black || tunnel) })
     val near = Modifier.fillMaxSize().graphicsLayer {
         if (!moves) return@graphicsLayer
         val along = ((position() + state.offsetMs - span.first).toFloat() / (span.last - span.first).coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -621,7 +625,7 @@ private fun Picture(
         else -> NowPlayingBackdrop(
             BackdropState(
                 cover?.image, album.takeIf { cover != null }, tunnel, if (options.ground == RecordGround.Black) TunnelBackdrop.Amoled else settings.tunnelBackdrop, dark = true, motion, paused,
-                edge, mood.takeIf { settings.songMood },
+                edge, mood.takeIf { settings.songMood }, weather,
             ) { if (paused) PAUSED_STARS else if (tunnel || !settings.starSync) 1.0 else starSpeed(lyrics.rows, position()) },
             sky, camera = near,
         )
@@ -639,7 +643,7 @@ private fun Picture(
     }, tween(420), label = "look") { shown ->
         Box(Modifier.fillMaxSize().padding(if (shown == RecordLook.Tunnel) tunnelRoom else PaddingValues(start, top, end, bottom))) { when (shown) {
             RecordLook.Page -> {
-                val pulsing = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+                val pulsing = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse, onCover) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
                 PagePicture(
                     pageRoom, nowPlaying, settings, state.offsetMs, options.controls, frameTime, album.primary,
                     cover = { radius, size -> Cover(cover?.image, radius, pulsing, size.coverAura(album, !paused, motion, frameTime, pulse, pulsing::round)) },
@@ -663,7 +667,7 @@ private fun Picture(
             }
             RecordLook.Record -> if (options.shape == RecordShape.Wide) Row(Modifier.fillMaxSize(), Arrangement.spacedBy(wide * 0.05f), Alignment.CenterVertically) {
                 val style = settings.coverStyle.takeIf { it != CoverStyle.Cover } ?: CoverStyle.Vinyl
-                val record = rememberCoverLook(style, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+                val record = rememberCoverLook(style, album, !paused, motion, frameTime, pulse, onCover) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
                 Cover(cover?.image, 18.dp, record, Modifier.padding(start = wide * 0.03f).size(minOf(wide * 0.36f, high * 0.84f)).coverAura(album, !paused, motion, frameTime, pulse, record::round))
                 Column(Modifier.weight(1f)) {
                     Text(nowPlaying.title, style = lyricTextStyle(24.sp, 720), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -672,7 +676,7 @@ private fun Picture(
                 }
             } else Column(Modifier.fillMaxSize(), Arrangement.Center) {
                 val style = settings.coverStyle.takeIf { it != CoverStyle.Cover } ?: CoverStyle.Vinyl
-                val record = rememberCoverLook(style, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+                val record = rememberCoverLook(style, album, !paused, motion, frameTime, pulse, onCover) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
                 Cover(cover?.image, 18.dp, record, Modifier.padding(start = wide * 0.06f).size(minOf(wide * 0.84f, height * if (options.shape == RecordShape.Tall) 0.38f else 0.42f)).coverAura(album, !paused, motion, frameTime, pulse, record::round))
                 Spacer(Modifier.height(height * 0.03f))
                 Text(nowPlaying.title, style = lyricTextStyle(24.sp, 720), maxLines = 1, overflow = TextOverflow.Ellipsis)

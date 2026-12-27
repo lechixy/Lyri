@@ -90,6 +90,9 @@ import com.lechixy.lyri.screens.nowplaying.sung.SungLayout
 import com.lechixy.lyri.screens.nowplaying.sung.SungModel
 import com.lechixy.lyri.screens.nowplaying.sung.SungPainter
 import com.lechixy.lyri.screens.nowplaying.sung.SungType
+import com.lechixy.lyri.screens.nowplaying.Mood
+import com.lechixy.lyri.screens.nowplaying.weather.FlyingWeather
+import com.lechixy.lyri.screens.nowplaying.weather.rememberFlyingPainter
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -319,10 +322,10 @@ fun TunnelLyrics(
 /**
  * The tunnel around the words: the cover or its colours, darkening away from the light at its end, and the stars.
  * [share] is how far the tunnel has opened, 0 to 1; the stars grow from points into streaks with it. While the music is
- * [paused] they hardly move.
+ * [paused] they hardly move. In rain or snow the [weather] comes in their place.
  */
 @Composable
-fun TunnelBackground(
+internal fun TunnelBackground(
     sky: TunnelSky,
     album: AlbumColors,
     cover: ImageBitmap?,
@@ -331,6 +334,7 @@ fun TunnelBackground(
     share: () -> Float,
     modifier: Modifier = Modifier,
     paused: Boolean = false,
+    weather: FlyingWeather? = null,
 ) {
     val still by rememberUpdatedState(paused)
     val density = LocalDensity.current.density
@@ -349,6 +353,7 @@ fun TunnelBackground(
     }
     val black = backdrop == TunnelBackdrop.Amoled
     val streaks = remember(album) { StreakPainter(album) }
+    val flying = rememberFlyingPainter(weather?.mood, album)
     Box(modifier.onSizeChanged { size.value = it }.clipToBounds()) {
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = share() }.background(if (black) Color.Black else Night)) {
             Crossfade(if (backdrop == TunnelBackdrop.Album) cover else null, animationSpec = tween(700), label = "tunnel cover") { shown ->
@@ -377,7 +382,15 @@ fun TunnelBackground(
             frame
             val stage = if (sky.stage.isEmpty) Rect(Offset.Zero, this.size) else sky.stage
             translate(stage.left, stage.top) {
-                rotate(sky.flight.tilt.toFloat(), Offset(stage.width / 2, stage.height / 2)) { streaks.run { draw(sky.stars.streaks, share()) } }
+                rotate(sky.flight.tilt.toFloat(), Offset(stage.width / 2, stage.height / 2)) {
+                    val instead = weather?.strength?.invoke() ?: 0f
+                    if (instead < 1) streaks.run { draw(sky.stars.streaks, share(), 1 - instead) }
+                    if (instead > 0) flying?.run {
+                        val amount = weather?.amount ?: 1f
+                        if (mood == Mood.Rain) drawRain(sky.stars.rained, Rect(Offset(-stage.left, -stage.top), size.value.toSize()), Offset(stage.width / 2, stage.height * 0.4f), share() * instead, amount)
+                        else drawSnow(sky.stars.streaks, Offset(stage.width / 2, stage.height * 0.32f), share() * instead, amount)
+                    }
+                }
             }
         }
     }
@@ -418,15 +431,15 @@ private class StreakPainter(album: AlbumColors) {
     }
     private val at = floatArrayOf(0f, 0.55f, 1f)
 
-    /** [share] of each streak's length and brightness. */
-    fun DrawScope.draw(streaks: List<StarStreak>, share: Float) = drawIntoCanvas { canvas ->
+    /** [share] of each streak's length and brightness, which is also [strong]. */
+    fun DrawScope.draw(streaks: List<StarStreak>, share: Float, strong: Float) = drawIntoCanvas { canvas ->
         for (streak in streaks) {
             val x2 = streak.headX * density + 0.01f
             val y2 = streak.headY * density
             val x1 = x2 + (streak.tailX * density - x2) * share
             val y1 = y2 + (streak.tailY * density - y2) * share
             paint.shader = LinearGradient(x1, y1, x2, y2, stops[streak.tint], at, Shader.TileMode.CLAMP)
-            paint.alpha = (streak.alpha * share * 255).toInt()
+            paint.alpha = (streak.alpha * share * strong * 255).toInt()
             paint.strokeWidth = streak.width * density
             canvas.nativeCanvas.drawLine(x1, y1, x2, y2, paint)
         }

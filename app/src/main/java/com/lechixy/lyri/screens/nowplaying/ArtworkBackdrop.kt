@@ -14,7 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -32,6 +35,8 @@ import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelBackground
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
+import com.lechixy.lyri.screens.nowplaying.weather.CoverWeather
+import com.lechixy.lyri.screens.nowplaying.weather.FlyingWeather
 
 /** Identity of the cover shown for a track; the bitmap object changes on every playback update, this does not. */
 internal data class ArtworkKey(val title: String, val artist: String?, val album: String?, val uri: String?, val picture: Int?)
@@ -70,10 +75,23 @@ internal class BackdropState(
     val edge: EdgeLightState,
     /** The weather that the song's words bring, if any. */
     val mood: Mood?,
+    val weather: WeatherState = WeatherState(),
     val starSpeed: () -> Double,
 )
 
-/** Everything behind Now Playing. The rising stars of the list stretch into the streaks of the tunnel, and back. The [camera] moves all but the light at the edges, which would leave the screen. */
+/**
+ * Whether rain and snow are [realistic], and then how much of them there is, whether they are [onCover] too, how much [frost]
+ * snow brings, and whether there is [lightning] in the rain. [onSlow] is called when the device chose the realistic ones and cannot keep them smooth.
+ */
+internal class WeatherState(
+    val realistic: Boolean = false, val amount: Float = 1f, val onCover: Boolean = true, val frost: Float = 0.35f, val lightning: Boolean = true,
+    val onSlow: (() -> Unit)? = null,
+) {
+    /** What [mood] brings to the cover, if anything. */
+    fun cover(mood: Mood?): CoverWeather? = if (realistic && onCover && (mood == Mood.Rain || mood == Mood.Snow)) CoverWeather(mood, amount) else null
+}
+
+/** Everything behind Now Playing. The rising stars of the list stretch into the streaks of the tunnel, and back; rain and snow take their place, falling behind the list and flying at the reader in the tunnel. The [camera] moves all but the light at the edges, which would leave the screen. */
 @Composable
 internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: Modifier = Modifier, camera: Modifier = Modifier) {
     val opening = animateFloatAsState(if (state.tunnel) 1f else 0f, tween(if (state.motion) TUNNEL_OPENS_MS else 0, easing = FastOutSlowInEasing), label = "tunnel opens")
@@ -82,11 +100,17 @@ internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: 
     // It would not show on a light page, and standing still it would only be dirt on the screen.
     val mood = state.mood.takeIf { state.dark && state.motion }
     val weather = moodStrength(mood)
+    // What fades out is the last one.
+    var last by remember { mutableStateOf(mood) }
+    SideEffect { if (mood != null) last = mood }
+    val shown = mood ?: last
+    val falls = shown == Mood.Rain || shown == Mood.Snow
+    val flying = remember(shown, state.weather.amount) { if (falls) FlyingWeather(shown, state.weather.amount) { weather.value } else null }
     Box(modifier.fillMaxSize().clipToBounds()) {
         Box(Modifier.fillMaxSize().then(camera)) {
             if (!open) ArtworkBackdrop(state.cover, state.album)
             if (!closed) TunnelBackground(
-                sky, state.album ?: DefaultAlbumColors, state.cover, state.backdrop, state.motion, { opening.value }, Modifier.fillMaxSize(), state.paused,
+                sky, state.album ?: DefaultAlbumColors, state.cover, state.backdrop, state.motion, { opening.value }, Modifier.fillMaxSize(), state.paused, flying,
             )
             if (!open && state.dark) Starfield(
                 state.album, state.motion, { state.starSpeed() * (1 + 5.0 * opening.value) },
@@ -94,13 +118,13 @@ internal fun NowPlayingBackdrop(state: BackdropState, sky: TunnelSky, modifier: 
                     // The sky rushes toward the reader around the point where the tunnel ends.
                     val stage = sky.stage
                     if (!stage.isEmpty) transformOrigin = TransformOrigin((stage.left + stage.width / 2) / size.width, (stage.top + stage.height * 0.32f) / size.height)
-                    // The stars step back behind the weather.
-                    alpha = (1 - opening.value) * (1 - 0.65f * weather.value)
+                    // The stars step back behind sparks, and make room for rain and snow: both at once are too much.
+                    alpha = (1 - opening.value) * (1 - (if (falls) 1f else 0.65f) * weather.value)
                     scaleX = 1 + 0.9f * opening.value
                     scaleY = scaleX
                 },
             )
-            MoodLayer(mood, { weather.value }, !state.paused, state.edge.time, Modifier.fillMaxSize())
+            MoodLayer(mood, { weather.value }, !state.paused, state.edge.time, Modifier.fillMaxSize(), state.weather, state.album) { 1 - opening.value }
         }
         EdgeLightLayer(state.edge, state.album ?: DefaultAlbumColors, !state.paused, state.motion, state.dark, Modifier.fillMaxSize())
     }

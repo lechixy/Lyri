@@ -46,7 +46,7 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Fly through the tunnel:** a full-screen view where lyrics come toward you word by word. Or let each line build up in the middle as it is sung, as in edited videos.
 - **Put a record on:** tap the cover to turn it into a spinning record or a picture disc, whose needle follows the song.
 - **Light up the edges:** light around the screen swells with the words, as a blur, a stripe, or a wave. Set its strength and size right from the top bar.
-- **See the mood of the song:** rain on the glass, sparks, or snow behind songs whose words keep coming back to them.
+- **See the mood of the song:** drops that run down the glass and bend the light, sparks, or snow with frost behind songs whose words keep coming back to them. Snow settles on the cover and slides off, rain drips from it.
 - **Feel the words:** on devices with a vibration motor, themed words can vibrate as they are sung: a heart beats, thunder strikes. Off until you turn it on.
 - **Read other scripts:** romanized lyrics for Japanese, Chinese, Korean, Cyrillic, Greek, Arabic, and others. It lights up with the word being sung, like the lyrics.
 - **Understand the words:** a translation under each line, made on your device with Google Translate, also for songs that mix languages. It follows you into the tunnel, the small card, and the pictures you share, in any language you pick. Off until you turn it on, from the top bar or the settings.

@@ -57,10 +57,15 @@ import com.lechixy.lyri.data.settings.SongIntro
 import com.lechixy.lyri.data.settings.ThemeMode
 import com.lechixy.lyri.data.settings.TunnelBackdrop
 import com.lechixy.lyri.data.settings.TunnelWords
+import com.lechixy.lyri.data.settings.FROST_RANGE
+import com.lechixy.lyri.data.settings.WEATHER_RANGE
+import com.lechixy.lyri.data.settings.WeatherLook
 import com.lechixy.lyri.screens.nowplaying.label
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.motion.wordVibrator
 import com.lechixy.lyri.screens.nowplaying.rememberTunnel
+import com.lechixy.lyri.screens.nowplaying.weather.realWeatherSupported
+import com.lechixy.lyri.screens.nowplaying.weather.rememberRealWeather
 import com.lechixy.lyri.util.LanguageUtils
 import com.lechixy.lyri.util.openNotificationAccess
 import com.lechixy.lyri.util.openScreenSaver
@@ -187,6 +192,10 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
                 description = stringResource(R.string.settings_song_mood_summary), icon = R.drawable.ic_mood,
             )
         },
+        SettingsEntry("weather-look", R.string.settings_weather, R.string.settings_weather_summary, appearance, R.string.settings_lyrics_section,
+            searchTerms = listOf(R.string.settings_weather_look, R.string.settings_weather_amount, R.string.settings_weather_cover, R.string.settings_weather_frost, R.string.settings_weather_lightning) + WeatherLook.entries.map { it.label }) {
+            WeatherSetting(viewModel)
+        }.takeIf { realWeatherSupported },
         SettingsEntry("word-haptics", R.string.settings_word_haptics, R.string.settings_word_haptics_summary, appearance, R.string.settings_lyrics_section) {
             SettingSwitch(
                 SettingsKeys.WORD_HAPTICS, stringResource(R.string.settings_word_haptics),
@@ -250,6 +259,12 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
         SettingsEntry("library-backup", R.string.library_export, R.string.library_export_summary, SettingsDestinations.LIBRARY, R.string.library_backup,
             searchTerms = listOf(R.string.library_import, R.string.library_reset_all)) { LibraryBackupSettings() },
     )
+}
+
+private val WeatherLook.label: Int get() = when (this) {
+    WeatherLook.Automatic -> R.string.song_intro_automatic
+    WeatherLook.Realistic -> R.string.weather_realistic
+    WeatherLook.Simple -> R.string.weather_simple
 }
 
 private val SongIntro.label: Int get() = when (this) {
@@ -370,6 +385,35 @@ private fun EdgeLightSetting(viewModel: SettingsViewModel) {
         for ((key, title) in listOf(SettingsKeys.EDGE_LIGHT_STRENGTH to R.string.settings_edge_light_strength, SettingsKeys.EDGE_LIGHT_SIZE to R.string.settings_edge_light_size)) {
             SettingSlider(key, stringResource(title), EDGE_LIGHT_RANGE, settings?.edgeLight != EdgeLight.Off)
         }
+    }
+}
+
+@Composable
+private fun WeatherSetting(viewModel: SettingsViewModel) {
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val shows = settings?.songMood != false
+    // The rest is only about the realistic ones.
+    val realistic = shows && rememberRealWeather(settings ?: LyriSettings())
+    SettingsExpander(
+        title = stringResource(R.string.settings_weather),
+        description = stringResource(R.string.settings_weather_summary),
+        icon = R.drawable.ic_weather,
+        initiallyExpanded = true,
+    ) {
+        SettingDropdown(
+            SettingsKeys.WEATHER_LOOK, stringResource(R.string.settings_weather_look), description = stringResource(R.string.settings_weather_look_summary),
+            options = WeatherLook.entries.map { it.name to stringResource(it.label) }, icon = R.drawable.ic_wand_stars, enabled = shows,
+        )
+        SettingSlider(SettingsKeys.WEATHER_AMOUNT, stringResource(R.string.settings_weather_amount), WEATHER_RANGE, realistic)
+        SettingSwitch(
+            SettingsKeys.WEATHER_COVER, stringResource(R.string.settings_weather_cover),
+            description = stringResource(R.string.settings_weather_cover_summary), icon = R.drawable.ic_cover, enabled = realistic,
+        )
+        SettingSlider(SettingsKeys.WEATHER_FROST, stringResource(R.string.settings_weather_frost), FROST_RANGE, realistic)
+        SettingSwitch(
+            SettingsKeys.WEATHER_LIGHTNING, stringResource(R.string.settings_weather_lightning),
+            description = stringResource(R.string.settings_weather_lightning_summary), icon = R.drawable.ic_wand_stars, enabled = realistic,
+        )
     }
 }
 

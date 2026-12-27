@@ -157,9 +157,23 @@ class SettingsRepositoryTest {
         assertEquals(defaults.edgeLightStrength, repo.get(SettingsKeys.EDGE_LIGHT_STRENGTH).first())
         assertEquals(defaults.edgeLightSize, repo.get(SettingsKeys.EDGE_LIGHT_SIZE).first())
         assertEquals(defaults.edgeLightColor.name, repo.get(SettingsKeys.EDGE_LIGHT_COLOR).first())
+        assertEquals(defaults.weatherLook.name, repo.get(SettingsKeys.WEATHER_LOOK).first())
+        assertEquals(defaults.weatherAmount, repo.get(SettingsKeys.WEATHER_AMOUNT).first())
+        assertEquals(defaults.weatherCover, repo.get(SettingsKeys.WEATHER_COVER).first())
+        assertEquals(defaults.weatherFrost, repo.get(SettingsKeys.WEATHER_FROST).first())
+        assertEquals(defaults.weatherLightning, repo.get(SettingsKeys.WEATHER_LIGHTNING).first())
         assertEquals(defaults.tunnelBackdrop.name, repo.get(SettingsKeys.TUNNEL_BACKDROP).first())
         assertEquals(defaults.tunnelWords.name, repo.get(SettingsKeys.TUNNEL_WORDS).first())
         assertEquals(true, repo.get(SettingsKeys.TUNNEL.copy(defaultValue = true)).first())
+    }
+
+    @Test fun theWeatherIsKeptAsItWasChosen() = runTest {
+        val repo = repository()
+        val chosen = LyriSettings(weatherLook = WeatherLook.Simple, weatherAmount = 150, weatherCover = false, weatherFrost = 80, weatherLightning = false, weatherSlow = true)
+        repo.update { chosen }
+        assertEquals(chosen, repo.settings.first())
+        // That it was slow says something about this device only.
+        assertEquals(false, SettingsKeys.WEATHER_SLOW.isExportable)
     }
 
     /** What nobody chose stays open, so a later version may still decide it. */

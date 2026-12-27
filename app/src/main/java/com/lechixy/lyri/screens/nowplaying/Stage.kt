@@ -46,6 +46,7 @@ import com.lechixy.lyri.data.settings.LyriSettings
 import com.lechixy.lyri.data.settings.edgeLightLook
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.tunnel.TunnelSky
+import com.lechixy.lyri.screens.nowplaying.weather.rememberWeather
 import java.util.Date
 import kotlin.math.PI
 import kotlin.math.sin
@@ -93,10 +94,11 @@ private fun StageSong(state: NowPlayingUiState.Playing, settings: LyriSettings) 
     val pulse = { wordPulse(words, position()) }
     val paused = nowPlaying.speed == 0f
     val sky = remember { TunnelSky() }
+    val weather = rememberWeather(settings)
     NowPlayingBackdrop(
         BackdropState(
             cover?.image, album.takeIf { cover != null }, tunnel = false, settings.tunnelBackdrop, dark = true, motion, paused,
-            EdgeLightState(settings.edgeLightLook, bare = true, frameTime, pulse), mood.takeIf { settings.songMood },
+            EdgeLightState(settings.edgeLightLook, bare = true, frameTime, pulse), mood.takeIf { settings.songMood }, weather,
         ) { if (paused) PAUSED_STARS else if (rows == null || !settings.starSync) 1.0 else starSpeed(rows, position()) },
         sky,
     )
@@ -109,7 +111,7 @@ private fun StageSong(state: NowPlayingUiState.Playing, settings: LyriSettings) 
     ) {
         val width = maxWidth
         val height = maxHeight
-        val look = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
+        val look = rememberCoverLook(settings.coverStyle, album, !paused, motion, frameTime, pulse, weather.cover(mood.takeIf { settings.songMood })) { if (nowPlaying.durationMs > 0) nowPlaying.positionAt(frameTime()).toFloat() / nowPlaying.durationMs else 0f }
         val aura = Modifier.coverAura(album, !paused, motion, frameTime, pulse, look::round)
         if (width > height) {
             val coverSize = minOf(width * 0.26f, height * 0.44f)

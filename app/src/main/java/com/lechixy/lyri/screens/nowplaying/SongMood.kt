@@ -9,6 +9,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,6 +21,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import com.lechixy.lyri.data.lyrics.LyricRow
+import com.lechixy.lyri.screens.nowplaying.weather.GlassRain
+import com.lechixy.lyri.screens.nowplaying.weather.SnowFall
+import com.lechixy.lyri.screens.nowplaying.weather.WeatherProbe
+import com.lechixy.lyri.screens.nowplaying.weather.realWeatherSupported
 import kotlin.math.PI
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -61,16 +66,32 @@ private const val MOOD_FADE_MS = 1_800
 @Composable
 internal fun moodStrength(mood: Mood?): State<Float> = animateFloatAsState(if (mood == null) 0f else 1f, tween(MOOD_FADE_MS), label = "mood")
 
-/** The weather of [mood]. While the music is paused it all but stands still. [time] is a running clock, read on every frame. */
+/**
+ * The weather of [mood]. While the music is paused it all but stands still. [time] is a running clock, read on every frame, as
+ * is [falling]: how much of the rain and snow falls, from 0 to 1. What lies on the glass stays without it.
+ */
 @Composable
-internal fun MoodLayer(mood: Mood?, strength: () -> Float, playing: Boolean, time: () -> Long, modifier: Modifier = Modifier) {
+internal fun MoodLayer(
+    mood: Mood?, strength: () -> Float, playing: Boolean, time: () -> Long, modifier: Modifier = Modifier,
+    weather: WeatherState = WeatherState(), album: AlbumColors? = null, falling: () -> Float = { 1f },
+) {
     // What fades out is the last one.
     var last by remember { mutableStateOf(mood) }
     SideEffect { if (mood != null) last = mood }
     val shown = mood ?: last ?: return
     val clock = remember { AuraClock() }
-    Canvas(modifier.graphicsLayer { alpha = strength() }) {
-        if (strength() <= 0f) return@Canvas
+    if (weather.realistic && realWeatherSupported && shown != Mood.Sparks) {
+        val runs by rememberUpdatedState(playing)
+        val now by rememberUpdatedState(time)
+        // Several layers may ask in a frame; only the first moves it on.
+        val seconds = remember { { clock.advance(now(), runs); clock.flow / 1_000 } }
+        val fading = modifier.graphicsLayer { alpha = strength() }
+        if (shown == Mood.Rain) GlassRain(album, seconds, fading, weather.amount, weather.lightning, falling) else SnowFall(album, seconds, fading, weather.amount, weather.frost, falling)
+        if (mood != null) weather.onSlow?.let { WeatherProbe(it) }
+        return
+    }
+    Canvas(modifier.graphicsLayer { alpha = strength() * if (shown == Mood.Sparks) 1f else falling() }) {
+        if (strength() <= 0f || shown != Mood.Sparks && falling() <= 0f) return@Canvas
         clock.advance(time(), playing)
         // Fewer on a small window.
         val share = (size.width * size.height / (density * density) / 800_000).coerceIn(0.35f, 1f)

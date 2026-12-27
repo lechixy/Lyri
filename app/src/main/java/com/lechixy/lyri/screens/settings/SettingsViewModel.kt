@@ -111,6 +111,7 @@ class SettingsViewModel @Inject constructor(
     /** The view and, for the tunnel, how its [words] come; null leaves them. */
     fun setLook(tunnel: Boolean, words: TunnelWords?) = update { it.copy(tunnel = tunnel, tunnelWords = words ?: it.tunnelWords) }
     fun setTunnelSlow() = update { it.copy(tunnelSlow = true) }
+    fun setWeatherSlow() = update { it.copy(weatherSlow = true) }
     fun setTunnelBackdrop(backdrop: TunnelBackdrop) = update { it.copy(tunnelBackdrop = backdrop) }
     fun setTunnelWords(words: TunnelWords) = update { it.copy(tunnelWords = words) }
     fun setStarSync(enabled: Boolean) = update { it.copy(starSync = enabled) }

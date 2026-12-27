@@ -48,6 +48,15 @@ enum class LyricTextSize(val scale: Float) { Small(0.82f), Normal(1f), Large(1.2
 /** How wide the floating lyrics are. */
 enum class OverlaySize(val widthDp: Int) { Small(240), Medium(320), Large(420) }
 
+/** How rain and snow are drawn: as suits the device, with water and ice as they are, or as simple shapes. */
+enum class WeatherLook { Automatic, Realistic, Simple }
+
+/** How much rain and snow there may be, in percent of the usual. */
+val WEATHER_RANGE = 25..200
+
+/** How far frost may grow while it snows, in percent; none at 0. */
+val FROST_RANGE = 0..100
+
 /** What the cover of the song is: a picture, the label of a record, or a record that is printed all over with it. */
 enum class CoverStyle { Cover, Vinyl, PictureDisc }
 
@@ -72,6 +81,15 @@ data class LyriSettings(
     val starSync: Boolean = true,
     /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
     val songMood: Boolean = true,
+    val weatherLook: WeatherLook = WeatherLook.Automatic,
+    /** How much realistic rain and snow there is, in percent; whether it is on the cover too; and whether snow brings frost. */
+    val weatherAmount: Int = 100,
+    val weatherCover: Boolean = true,
+    val weatherFrost: Int = 35,
+    /** Whether lightning far away lights up the rain now and then. */
+    val weatherLightning: Boolean = true,
+    /** Set when realistic weather that the device had chosen ran too slowly here, so that it is simple from then on. */
+    val weatherSlow: Boolean = false,
     /** Whether each line shows what it means in the app's language. */
     val translate: Boolean = false,
     /** Whether a romanization fills with the words as they are sung. */
@@ -121,6 +139,12 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             tunnelWords = preferences[SettingsKeys.TUNNEL_WORDS.key]?.let { name -> TunnelWords.entries.firstOrNull { it.name == name } } ?: TunnelWords.Flying,
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
             songMood = preferences[SettingsKeys.SONG_MOOD.key] ?: true,
+            weatherLook = preferences[SettingsKeys.WEATHER_LOOK.key]?.let { name -> WeatherLook.entries.firstOrNull { it.name == name } } ?: WeatherLook.Automatic,
+            weatherAmount = preferences[SettingsKeys.WEATHER_AMOUNT.key]?.takeIf { it in WEATHER_RANGE } ?: 100,
+            weatherCover = preferences[SettingsKeys.WEATHER_COVER.key] ?: true,
+            weatherFrost = preferences[SettingsKeys.WEATHER_FROST.key]?.takeIf { it in FROST_RANGE } ?: 35,
+            weatherLightning = preferences[SettingsKeys.WEATHER_LIGHTNING.key] ?: true,
+            weatherSlow = preferences[SettingsKeys.WEATHER_SLOW.key] ?: false,
             translate = preferences[SettingsKeys.TRANSLATE.key] ?: false,
             romanizedFill = preferences[SettingsKeys.ROMANIZE_FILL.key] ?: true,
             wordHaptics = preferences[SettingsKeys.WORD_HAPTICS.key] ?: false,
@@ -159,6 +183,12 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.TUNNEL_WORDS) { it.tunnelWords.name }
             put(SettingsKeys.STAR_SYNC) { it.starSync }
             put(SettingsKeys.SONG_MOOD) { it.songMood }
+            put(SettingsKeys.WEATHER_LOOK) { it.weatherLook.name }
+            put(SettingsKeys.WEATHER_AMOUNT) { it.weatherAmount }
+            put(SettingsKeys.WEATHER_COVER) { it.weatherCover }
+            put(SettingsKeys.WEATHER_FROST) { it.weatherFrost }
+            put(SettingsKeys.WEATHER_LIGHTNING) { it.weatherLightning }
+            put(SettingsKeys.WEATHER_SLOW) { it.weatherSlow }
             put(SettingsKeys.TRANSLATE) { it.translate }
             put(SettingsKeys.ROMANIZE_FILL) { it.romanizedFill }
             put(SettingsKeys.WORD_HAPTICS) { it.wordHaptics }

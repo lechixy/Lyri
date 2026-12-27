@@ -32,6 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.settings.CoverStyle
+import com.lechixy.lyri.screens.nowplaying.weather.CoverShape
+import com.lechixy.lyri.screens.nowplaying.weather.CoverSnow
+import com.lechixy.lyri.screens.nowplaying.weather.CoverSplashes
+import com.lechixy.lyri.screens.nowplaying.weather.CoverWeather
+import com.lechixy.lyri.screens.nowplaying.weather.coverRain
+import com.lechixy.lyri.screens.nowplaying.weather.realWeatherSupported
 import kotlin.math.acos
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -91,7 +97,7 @@ internal fun needleAt(reach: Float): Offset {
 /** Everything the cover shows besides its picture; what moves is read while drawing. */
 internal class CoverLook(
     val style: CoverStyle, val album: AlbumColors, val playing: Boolean, val motion: Boolean, val time: () -> Long, val pulse: () -> Float, val progress: () -> Float,
-    private val disc: State<Float>, private val label: State<Float>, private val arm: State<Float>, val clock: RecordClock,
+    private val disc: State<Float>, private val label: State<Float>, private val arm: State<Float>, val clock: RecordClock, val weather: CoverWeather?,
 ) {
     /** How much of a record it is, 0 to 1. */
     fun round() = disc.value.coerceIn(0f, 1f)
@@ -102,7 +108,9 @@ internal class CoverLook(
 }
 
 @Composable
-internal fun rememberCoverLook(style: CoverStyle, album: AlbumColors, playing: Boolean, motion: Boolean, time: () -> Long, pulse: () -> Float, progress: () -> Float): CoverLook {
+internal fun rememberCoverLook(
+    style: CoverStyle, album: AlbumColors, playing: Boolean, motion: Boolean, time: () -> Long, pulse: () -> Float, weather: CoverWeather? = null, progress: () -> Float,
+): CoverLook {
     val move = if (motion) spring<Float>(0.78f, 130f) else snap()
     val record = style != CoverStyle.Cover
     return CoverLook(
@@ -110,7 +118,7 @@ internal fun rememberCoverLook(style: CoverStyle, album: AlbumColors, playing: B
         animateFloatAsState(if (record) 1f else 0f, move, label = "record"),
         animateFloatAsState(if (style == CoverStyle.Vinyl) LABEL else 1f, move, label = "label"),
         animateFloatAsState(if (record && playing) 1f else 0f, if (motion) spring(0.82f, 48f) else snap(), label = "arm"),
-        remember { RecordClock() },
+        remember { RecordClock() }, weather.takeIf { motion },
     )
 }
 
@@ -122,19 +130,30 @@ internal fun Cover(image: ImageBitmap?, radius: Dp, look: CoverLook, modifier: M
     val touch = if (onStyle == null) Modifier else Modifier.yieldsTo(interactions, look.motion)
         .clickable(interactions, null, onClickLabel = stringResource(R.string.cover_change)) { onStyle(CoverStyle.entries[(look.style.ordinal + 1) % CoverStyle.entries.size]) }
     Box(modifier.then(touch).semantics { contentDescription = description }) {
-        Canvas(Modifier.fillMaxSize()) { if (look.round() > 0) recordBody(look, radius.toPx()) }
-        Box(Modifier.fillMaxSize().graphicsLayer {
-            val round = look.round()
-            if (round > 0 && look.motion) look.clock.advance(look.time(), look.playing)
-            val share = lerp(1f, EDGE * 2, round) * look.picture()
-            scaleX = share
-            scaleY = share
-            rotationZ = look.clock.angle * round
-            shape = RoundedCornerShape(lerp(radius.toPx(), size.minDimension / 2, round))
-            clip = true
-        }) { Artwork(image, 0.dp, Modifier.fillMaxSize()) }
-        Canvas(Modifier.fillMaxSize()) { if (look.round() > 0) recordFace(look) }
+        // Drops lie on all of it, and snow on its edge.
+        Box(if (realWeatherSupported) Modifier.fillMaxSize().coverRain(look, radius) else Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize()) { if (look.round() > 0) recordBody(look, radius.toPx()) }
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                val round = look.round()
+                if (round > 0 && look.motion) look.clock.advance(look.time(), look.playing)
+                val share = lerp(1f, EDGE * 2, round) * look.picture()
+                scaleX = share
+                scaleY = share
+                rotationZ = look.clock.angle * round
+                shape = RoundedCornerShape(lerp(radius.toPx(), size.minDimension / 2, round))
+                clip = true
+            }) { Artwork(image, 0.dp, Modifier.fillMaxSize()) }
+            Canvas(Modifier.fillMaxSize()) { if (look.round() > 0) recordFace(look) }
+        }
+        CoverSnow(look, radius, image)
+        CoverSplashes(look, radius)
     }
+}
+
+/** The outline of a cover that is [side] wide, with corners of [radius] as a picture, when it is [round] to this share. */
+internal fun CoverShape.outline(round: Float, side: Float, radius: Float) {
+    val half = side * lerp(0.5f, EDGE, round)
+    set(half, lerp(radius, half, round), round)
 }
 
 private val Vinyl = Color(0xFF0B0A0D)

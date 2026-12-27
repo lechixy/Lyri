@@ -55,6 +55,15 @@ object SettingsKeys {
     val STAR_SYNC = SettingKey(booleanPreferencesKey("lyric_star_sync"), true)
     /** Whether rain, sparks or snow show behind a song whose words keep coming back to them. */
     val SONG_MOOD = SettingKey(booleanPreferencesKey("song_mood"), true)
+    /** The name of a [WeatherLook]: how that rain and snow are drawn. */
+    val WEATHER_LOOK = SettingKey(stringPreferencesKey("weather_look"), WeatherLook.Automatic.name, validator = nameOf<WeatherLook>())
+    /** How much of it there is, in percent. */
+    val WEATHER_AMOUNT = SettingKey(intPreferencesKey("weather_amount"), 100, validator = { it in WEATHER_RANGE })
+    /** Whether snow settles on the cover and rain runs down it. */
+    val WEATHER_COVER = SettingKey(booleanPreferencesKey("weather_cover"), true)
+    val WEATHER_FROST = SettingKey(intPreferencesKey("weather_frost_amount"), 35, validator = { it in FROST_RANGE })
+    val WEATHER_LIGHTNING = SettingKey(booleanPreferencesKey("weather_lightning"), true)
+    val WEATHER_SLOW = SettingKey(booleanPreferencesKey("weather_slow"), false, isExportable = false)
     /** Whether themed words are felt as they are sung. */
     val WORD_HAPTICS = SettingKey(booleanPreferencesKey("word_haptics"), false)
     val SONG_INFO = SettingKey(booleanPreferencesKey("song_info"), true)
@@ -136,7 +145,7 @@ object SettingsKeys {
             IS_FIRST_RUN, LAST_USED_VERSION, STAR_DAYS, STAR_LAST_DAY, STAR_ASKED, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, ROMANIZE_FILL, TRANSLATE, TRANSLATE_TO, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP, TUNNEL_WORDS,
-            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS, SONG_REMINDER,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WEATHER_LOOK, WEATHER_AMOUNT, WEATHER_COVER, WEATHER_FROST, WEATHER_LIGHTNING, WEATHER_SLOW, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS, SONG_REMINDER,
         )
     }
 }

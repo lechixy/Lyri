@@ -87,8 +87,8 @@ class Placement internal constructor(val index: Int, internal val unit: TunnelUn
     }
 }
 
-/** A streak of light: from its tail to its head, with the album colour it starts from. */
-class StarStreak(val tailX: Float, val tailY: Float, val headX: Float, val headY: Float, val alpha: Float, val width: Float, val tint: Int)
+/** A streak of light: from its tail to its head, with the album colour it starts from. [seed] is the star's own as long as it flies. */
+class StarStreak(val tailX: Float, val tailY: Float, val headX: Float, val headY: Float, val alpha: Float, val width: Float, val tint: Int, val seed: Int = 0)
 
 /**
  * The state of one flight through a song's [units]. Call [frame] once per drawn frame, then read the results.
@@ -334,7 +334,7 @@ class SkyBounds(val left: Double, val top: Double, val right: Double, val bottom
  * ends and the next one starts.
  */
 class StarTunnel {
-    private class Star(var x: Double, var y: Double, var z: Double, var tint: Int)
+    private class Star(var x: Double, var y: Double, var z: Double, var tint: Int, val seed: Int)
 
     private val random = seeded(4242)
     private val stars = ArrayList<Star>()
@@ -342,6 +342,8 @@ class StarTunnel {
     private var reachX = 0.0
     private var reachY = 0.0
     var streaks = emptyList<StarStreak>(); private set
+    /** For how many seconds rain has fallen between them: it follows their pace, but the warp hurries it only a little. */
+    var rained = 0.0; private set
 
     private fun spawn(star: Star, far: Boolean) {
         star.x = (random() * 2 - 1) * reachX * 1.3
@@ -359,10 +361,11 @@ class StarTunnel {
         val seen = max(1.0, (sky.right - sky.left) * (sky.bottom - sky.top))
         val count = (min(400.0, max(80.0, seen / 2600)) * min(1.8, reachX * reachY / seen)).roundToInt()
         while (stars.size > count) stars.removeAt(stars.lastIndex)
-        while (stars.size < count) stars += Star(0.0, 0.0, 0.0, 0).also { spawn(it, far = false) }
+        while (stars.size < count) stars += Star(0.0, 0.0, 0.0, 0, stars.size).also { spawn(it, far = false) }
 
         val target = if (paused) PAUSED_STARS else if (reduceMotion) 0.25 else 1 + flight.warp * 2.4
         speed += (target - speed) * (1 - exp(-dt / 700))
+        rained += dt / 1000 * min(speed, 1 + 0.25 * (speed - 1))
         val velocity = SPEED * speed
         val visible = ArrayList<StarStreak>(stars.size)
         for (star in stars) {
@@ -378,19 +381,22 @@ class StarTunnel {
             val tailScale = FOCAL / (FOCAL + star.z + velocity * 80)
             visible += StarStreak(
                 flight.projectX(star.x, tailScale, 0.6, width).toFloat(), flight.projectY(star.y, tailScale, 0.6, height).toFloat(),
-                headX.toFloat(), headY.toFloat(), alpha.toFloat(), min(4.0, 0.9 + scale * 2).toFloat(), star.tint,
+                headX.toFloat(), headY.toFloat(), alpha.toFloat(), min(4.0, 0.9 + scale * 2).toFloat(), star.tint, star.seed,
             )
         }
         streaks = visible
     }
 }
 
-/** Judges whether the device keeps the tunnel smooth, from the frame times while it is shown. */
-class SpeedProbe {
+/**
+ * Judges whether the device keeps something smooth, from the frame times while it is shown. A typical frame that takes longer
+ * than [typicalMs], or more than one in ten longer than [mostMs], is too slow; at first that is about 35 fps, for the tunnel.
+ */
+class SpeedProbe(private val typicalMs: Double = 1000.0 / 35, private val mostMs: Double = 50.0) {
     private val gaps = ArrayList<Double>()
     private var seen = 0
 
-    /** Adds one frame time; true once, when enough frames show the tunnel runs too slowly. */
+    /** Adds one frame time; true once, when enough frames show that it runs too slowly. */
     fun add(gapMs: Double): Boolean {
         if (gaps.size >= FRAMES) return false
         // A long gap is a pause (the app was in the background), not a slow frame.
@@ -398,15 +404,12 @@ class SpeedProbe {
         gaps += gapMs
         if (gaps.size < FRAMES) return false
         val sorted = gaps.sorted()
-        return sorted[sorted.size / 2] > SLOW_MEDIAN_MS || sorted[(sorted.size * 0.9).toInt()] > SLOW_P90_MS
+        return sorted[sorted.size / 2] > typicalMs || sorted[(sorted.size * 0.9).toInt()] > mostMs
     }
 
     private companion object {
         /** Frames measured before judging speed, after skipping the first ones (fonts and layout settling). */
         const val SKIP_FRAMES = 30
         const val FRAMES = 120
-        /** Slower than about 35 fps in the typical frame, or with frequent long frames, counts as too slow. */
-        const val SLOW_MEDIAN_MS = 1000.0 / 35
-        const val SLOW_P90_MS = 50.0
     }
 }
