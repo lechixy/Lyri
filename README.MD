@@ -48,15 +48,16 @@ Lyri brings the lyrics page of [lechixy.dev](https://lechixy.dev) to Android. It
 - **Light up the edges:** light around the screen swells with the words, as a blur, a stripe, or a wave. Set its strength and size right from the top bar.
 - **See the mood of the song:** rain on the glass, sparks, or snow behind songs whose words keep coming back to them.
 - **Feel the words:** on devices with a vibration motor, themed words can vibrate as they are sung: a heart beats, thunder strikes. Off until you turn it on.
-- **Read other scripts:** romanized lyrics for Japanese, Chinese, Korean, Cyrillic, Greek, Arabic, and others.
-- **Understand the words:** a translation under each line, made on your device with Google Translate. Off until you turn it on, from the top bar or the settings.
+- **Read other scripts:** romanized lyrics for Japanese, Chinese, Korean, Cyrillic, Greek, Arabic, and others. It lights up with the word being sung, like the lyrics.
+- **Understand the words:** a translation under each line, made on your device with Google Translate, also for songs that mix languages. It follows you into the tunnel, the small card, and the pictures you share, in any language you pick. Off until you turn it on, from the top bar or the settings.
 - **Pick your lyrics sources:** Unison, lrc.red, and LRCLIB, in the order you like. If a song gets the wrong lyrics, choose others or shift their timing. You can also bring your own from a file or the clipboard, or time the lines yourself by tapping along and, if you like, share them on LRCLIB.
-- **Keep lyrics in view:** picture-in-picture, or a small card over other apps with its own Quick Settings tile. Four text sizes suit any distance.
+- **Keep lyrics in view:** picture-in-picture if you turn it on, or a small card over other apps with its own Quick Settings tile. Four text sizes suit any distance.
+- **Hear about the lyrics:** when you start listening in another app, one quiet notification offers the lyrics with a line of the song. It leaves by itself, comes less often if you keep swiping it away, and can be switched off.
 - **Put it on stage:** choose Lyri as your screen saver to see the cover, the clock, and large lyrics while the device charges.
 - **Keep and share lines:** hold a line to pick up to four, add them to your favorites, or share them as a picture: choose its shape and background, and tap a word to freeze its effect at the moment you like. Or make a video of them in the recording screen: Lyri plays just those lines and saves the video to your gallery, with the song's sound if you turn that on and the music app allows it (Spotify does not). It can be a clean picture, or Now Playing with its song details and controls but without the app's buttons; upright, landscape or square, on the song's background, black or a green screen. A home screen widget shows one favorite a day.
 - **Make the library yours:** edit themes, add your own words, and back them up to a file.
 - **Keep your setup:** settings, library, favorite lines, and per-song choices are saved to `Downloads/Lyri/lyri_settings.json` as they change, and can come back after a reinstall. You can choose another location, or import and export by hand.
-- **Enjoy native Material 3:** adaptive layouts for phones and tablets, light/dark/AMOLED themes, and dynamic colors on Android 12+.
+- **Enjoy native Material 3:** adaptive layouts for phones and tablets, light/dark/AMOLED themes in aqua splash, and dynamic colors on Android 12+ if you prefer.
 - **Choose your language:** English and Turkish, with support for following the system language.
 
 Lyrics come from community services, so some songs have no lyrics or only line timing.

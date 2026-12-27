@@ -25,9 +25,9 @@ class RomanizerDeviceTest {
             Triple("こんにちは、世界！", WritingSystem.Japanese, "konnichiwa, sekai!"),
             Triple("君のそばにいるよ", WritingSystem.Japanese, "kimi no soba ni iru yo"),
         )
-        assertEquals(lines.map { it.third }, lines.map { (text, system, _) -> romanizer.line(text, system) })
+        assertEquals(lines.map { it.third }, lines.map { (text, system, _) -> romanizer.line(text, system)?.text })
         for (text in listOf("حبيبي", "שָׁלוֹם", "สวัสดี", "नमस्ते")) {
-            val latin = romanizer.line(text, writingSystemOf(listOf(text))!!)!!
+            val latin = romanizer.line(text, writingSystemOf(listOf(text))!!)!!.text
             android.util.Log.i("Romanizer", "$text $latin")
             assertEquals(latin, latin.filter { it.code < 128 })
         }

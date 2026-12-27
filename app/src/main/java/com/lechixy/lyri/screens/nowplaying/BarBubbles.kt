@@ -103,10 +103,10 @@ internal fun TunnelChoices(words: TunnelWords, onWords: (TunnelWords) -> Unit, b
 
 /** Whether lines show what they mean. It says what turning it on does, as the language is a download. */
 @Composable
-internal fun TranslateChoices(on: Boolean, tunnel: Boolean, onTranslate: (Boolean) -> Unit, accent: Color) = BubbleColumn(R.string.settings_translate) {
+internal fun TranslateChoices(on: Boolean, onTranslate: (Boolean) -> Unit, accent: Color) = BubbleColumn(R.string.settings_translate) {
     val note = lyricTextStyle(12.5.sp, 520).copy(letterSpacing = 0.em, lineHeight = 1.35.em)
     Choices { for (choice in listOf(false, true)) Choice(stringResource(if (choice) R.string.option_on else R.string.option_off), choice == on, accent) { onTranslate(choice) } }
-    if (tunnel) Text(stringResource(R.string.translate_in_list), Modifier.padding(horizontal = 8.dp), accent, style = note)
+    LanguageDownloadLine(accent, Modifier.padding(horizontal = 8.dp), note)
     Text(stringResource(R.string.translate_note), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 2.dp), LocalContentColor.current.copy(alpha = 0.66f), style = note)
 }
 

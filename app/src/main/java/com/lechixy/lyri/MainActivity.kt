@@ -1,7 +1,14 @@
 package com.lechixy.lyri
 
+import com.lechixy.lyri.components.backExit
+import com.lechixy.lyri.components.backEnter
+import com.lechixy.lyri.components.PageBackMotion
+import com.lechixy.lyri.components.BackPage
+import com.lechixy.lyri.screens.settings.StarViewModel
+import com.lechixy.lyri.screens.settings.StarHost
 import android.app.PictureInPictureUiState
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.view.MotionEvent
@@ -94,7 +101,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.lechixy.lyri.screens.library.LibraryScreen
+import com.lechixy.lyri.screens.nowplaying.LocalDownloadOverMobile
 import com.lechixy.lyri.screens.nowplaying.LocalInPip
+import com.lechixy.lyri.screens.nowplaying.LocalLanguageDownload
 import com.lechixy.lyri.screens.nowplaying.NowPlayingScreen
 import com.lechixy.lyri.screens.nowplaying.tinted
 import com.lechixy.lyri.screens.nowplaying.NowPlayingSession
@@ -103,6 +112,7 @@ import com.lechixy.lyri.screens.nowplaying.PictureInPictureEffect
 import com.lechixy.lyri.screens.nowplaying.PipLyrics
 import com.lechixy.lyri.service.LyricsOnScreen
 import com.lechixy.lyri.service.LyricsOverlayService
+import com.lechixy.lyri.service.StoredReminderMemory
 import com.lechixy.lyri.theme.LyriTheme
 import com.lechixy.lyri.util.LanguageUtils
 import kotlinx.coroutines.flow.first
@@ -132,6 +142,40 @@ class MainActivity : AppCompatActivity() {
     @Inject lateinit var session: NowPlayingSession
     @Inject lateinit var lyricsOnScreen: LyricsOnScreen
     private lateinit var pip: PictureInPicture
+
+    @Inject lateinit var reminders: StoredReminderMemory
+
+    /** Set when a notification opens the app, until its lyrics are on the page. */
+    internal var toLyrics by mutableStateOf(false)
+
+    private fun open(intent: Intent) {
+        if (intent.action != ACTION_LYRICS) return
+        toLyrics = true
+        // Whoever takes the offer up does not mind it.
+        reminders.update { it.copy(swipes = 0) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lyricsOnScreen.app.value = true
+    }
+
+    override fun onStop() {
+        lyricsOnScreen.app.value = false
+        super.onStop()
+    }
+
+    companion object {
+        private const val ACTION_LYRICS = "com.lechixy.lyri.LYRICS"
+
+        /** Opens the app at the lyrics of the playing song. */
+        fun lyrics(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_LYRICS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
 
     /** Called for each touch on the window, whatever it lands on. */
     internal var onTouch: (() -> Unit)? = null
@@ -164,6 +208,7 @@ class MainActivity : AppCompatActivity() {
         window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
         pip = PictureInPicture(this, session)
+        if (savedInstanceState == null) open(intent)
         lifecycleScope.launch {
             // Each time the app opens: the language may have changed in the system's settings.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -186,7 +231,8 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.Dark, ThemeMode.Amoled -> true
             }
             LyriTheme(darkTheme = dark, amoled = current.themeMode == ThemeMode.Amoled, dynamicColor = current.dynamicColor) {
-                CompositionLocalProvider(LocalSettingsRepository provides settingsRepository, LocalInPip provides pip.shown) {
+                val download by session.languageDownload.collectAsStateWithLifecycle(null)
+                CompositionLocalProvider(LocalSettingsRepository provides settingsRepository, LocalInPip provides pip.shown, LocalLanguageDownload provides download, LocalDownloadOverMobile provides session::downloadOverMobile) {
                     val again by settingsViewModel.tourAgain.collectAsStateWithLifecycle()
                     // The app is where it was left when a repeated tour ends.
                     val pages = rememberSaveableStateHolder()
@@ -211,7 +257,7 @@ class MainActivity : AppCompatActivity() {
 private const val BAR_STAYS_MS = 3_000L
 
 @Composable
-private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, restorePending: Boolean, playback: PlaybackViewModel = hiltViewModel(), releases: ReleaseViewModel = hiltViewModel()) {
+private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, restorePending: Boolean, playback: PlaybackViewModel = hiltViewModel(), releases: ReleaseViewModel = hiltViewModel(), star: StarViewModel = hiltViewModel()) {
     val playing by playback.playing.collectAsStateWithLifecycle()
     KeepScreenOn(playing)
     val navController = rememberNavController()
@@ -235,12 +281,25 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
     }
     LightBarIcons(dark)
 
+    val activity = LocalActivity.current as? MainActivity
+    LaunchedEffect(activity?.toLyrics, backStackEntry != null) {
+        if (activity?.toLyrics != true || backStackEntry == null) return@LaunchedEffect
+        activity.toLyrics = false
+        if (!onNowPlaying) navController.navigate(LyriRoute.NowPlaying) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     val navigation = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(fullscreen || covered) { if (fullscreen || covered) navigation.hide() else navigation.show() }
 
     val releaseDialogs by releases.dialogs.collectAsStateWithLifecycle()
     // One question at a time: what is new waits for the offer to restore a backup.
     if (!restorePending) releaseDialogs.firstOrNull()?.let { ReleaseDialog(it, releases::dismiss) }
+    // Never over lyrics that are running.
+    StarHost(star, free = !restorePending && releaseDialogs.isEmpty() && !pip.shown && !fullscreen && !covered && !(playing && onNowPlaying))
 
     CompositionLocalProvider(LocalLyriChrome provides chrome) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -276,16 +335,20 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
             ) {
                 // Screens draw edge to edge and pad with belowTopBar().
                 Box(Modifier.fillMaxSize()) {
-                    NavHost(
-                        navController, startDestination = LyriRoute.NowPlaying,
-                        enterTransition = { navigationEnter() },
-                        exitTransition = { navigationExit() },
-                        popEnterTransition = { navigationPopEnter() },
-                        popExitTransition = { navigationPopExit() },
-                    ) {
-                        composable<LyriRoute.NowPlaying> { NowPlayingScreen() }
-                        composable<LyriRoute.Library> { LibraryScreen() }
-                        composable<LyriRoute.Settings> { SettingsScreen(releases) }
+                    PageBackMotion(navController) {
+                        NavHost(
+                            navController, startDestination = LyriRoute.NowPlaying,
+                            enterTransition = { navigationEnter() },
+                            exitTransition = { navigationExit() },
+                            popEnterTransition = { navigationPopEnter() },
+                            popExitTransition = { navigationPopExit() },
+                            predictivePopEnterTransition = { _ -> backEnter() },
+                            predictivePopExitTransition = { _ -> backExit() },
+                        ) {
+                            composable<LyriRoute.NowPlaying> { BackPage { NowPlayingScreen() } }
+                            composable<LyriRoute.Library> { BackPage { LibraryScreen() } }
+                            composable<LyriRoute.Settings> { BackPage { SettingsScreen(releases) } }
+                        }
                     }
                     AnimatedVisibility(
                         !covered && (!fullscreen || bar || chrome.holdsBar),

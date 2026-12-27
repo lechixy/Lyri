@@ -170,6 +170,10 @@ internal fun RomanizedSetting() {
         icon = R.drawable.ic_translate,
         toggleKey = SettingsKeys.ROMANIZE,
     ) { enabled ->
+        SettingSwitch(
+            SettingsKeys.ROMANIZE_FILL, stringResource(R.string.settings_romanized_fill),
+            description = stringResource(R.string.settings_romanized_fill_summary), enabled = enabled,
+        )
         for (system in WritingSystem.entries) SettingSwitch(
             title = stringResource(system.label),
             checked = system in chosen,

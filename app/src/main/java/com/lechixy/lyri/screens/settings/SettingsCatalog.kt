@@ -2,11 +2,13 @@ package com.lechixy.lyri.screens.settings
 
 import androidx.compose.runtime.rememberCoroutineScope
 import com.lechixy.lyri.data.settings.LocalSettingsRepository
+import com.lechixy.lyri.screens.nowplaying.LanguageDownloadLine
 import kotlinx.coroutines.launch
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -42,6 +44,7 @@ import com.lechixy.lyri.components.settings.SettingsContentWidth
 import com.lechixy.lyri.components.settings.SettingsExpander
 import com.lechixy.lyri.components.settings.SettingsTopBar
 import com.lechixy.lyri.data.lyrics.LyricsProviderId
+import com.lechixy.lyri.data.reminder.ReminderMode
 import com.lechixy.lyri.data.romanize.WritingSystem
 import com.lechixy.lyri.data.settings.EDGE_LIGHT_RANGE
 import com.lechixy.lyri.data.settings.CoverStyle
@@ -98,6 +101,8 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
     return listOfNotNull(
         SettingsEntry("language", R.string.settings_app_language, null, general, R.string.settings_group_language) { LanguageSetting() },
         SettingsEntry("access", R.string.settings_access, R.string.permission_body, general, R.string.settings_access) { AccessSetting(viewModel) },
+        SettingsEntry("song-reminder", R.string.settings_reminder, R.string.settings_reminder_summary, general, R.string.settings_group_notifications,
+            searchTerms = ReminderMode.entries.map { it.label } + R.string.settings_notifications_allow) { ReminderSetting() },
         SettingsEntry("backup-location", R.string.settings_backup_location, null, general, R.string.settings_group_backup) {
             SettingAction(
                 stringResource(R.string.settings_backup_location), { backup?.chooseAutomaticLocation?.invoke() },
@@ -191,13 +196,9 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
         SettingsEntry("edge-light", R.string.settings_edge_light, R.string.settings_edge_light_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = listOf(R.string.settings_edge_light_color, R.string.settings_edge_light_strength, R.string.settings_edge_light_size) + EdgeLight.entries.map { it.label }) { EdgeLightSetting(viewModel) },
         SettingsEntry("romanized", R.string.settings_romanized, R.string.settings_romanized_summary, appearance, R.string.settings_lyrics_section,
-            searchTerms = WritingSystem.entries.map { it.label }) { RomanizedSetting() },
-        SettingsEntry("translate", R.string.settings_translate, R.string.settings_translate_summary, appearance, R.string.settings_lyrics_section) {
-            SettingSwitch(
-                SettingsKeys.TRANSLATE, stringResource(R.string.settings_translate),
-                description = stringResource(R.string.settings_translate_summary), icon = R.drawable.ic_language,
-            )
-        },
+            searchTerms = WritingSystem.entries.map { it.label } + R.string.settings_romanized_fill) { RomanizedSetting() },
+        SettingsEntry("translate", R.string.settings_translate, R.string.settings_translate_summary, appearance, R.string.settings_lyrics_section,
+            searchTerms = listOf(R.string.settings_translate_to, R.string.settings_languages)) { TranslationSettings() },
         SettingsEntry("song-intro", R.string.settings_song_intro, R.string.settings_song_intro_summary, appearance, R.string.settings_lyrics_section,
             searchTerms = SongIntro.entries.map { it.label }) {
             SettingDropdown(

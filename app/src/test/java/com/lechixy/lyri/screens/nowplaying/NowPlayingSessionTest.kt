@@ -190,20 +190,20 @@ class NowPlayingSessionTest {
         val states = collect(model())
         fun timed() = (states.last() as NowPlayingUiState.Playing).lyrics as LyricsUiState.Timed
         runCurrent()
-        assertEquals(emptyMap<String, String>(), timed().romanized)
+        assertEquals(0, timed().romanized.size)
         val rows = timed().rows
         advanceTimeBy(101)
         assertEquals(listOf(listOf("君", "夜", "hi")), romanizer.asked.distinct())
-        assertEquals("<君>", timed().romanized["君"])
+        assertEquals("<君>", timed().romanized["君"]?.text)
         assertEquals(true, rows === timed().rows)
         // A translation that comes later joins them.
         translations.value = mapOf("夜" to "night")
         runCurrent()
-        assertEquals("<君>" to "night", timed().romanized["君"] to timed().translated["夜"])
+        assertEquals("<君>" to "night", timed().romanized["君"]?.text to timed().translated["夜"])
         // Turned off in the settings, they go at once.
         romanizer.on.value = false
         advanceTimeBy(101)
-        assertEquals(emptyMap<String, String>(), timed().romanized)
+        assertEquals(0, timed().romanized.size)
     }
 
     /** The user chose other lyrics sources, so the song on the page is looked up again. */
@@ -601,7 +601,7 @@ private class FakeRomanizer : RomanizationSource {
     override fun of(lines: List<String>) = on.map { on ->
         asked += lines
         delay(waitMs)
-        if (on) lines.filter { line -> line.any { it.code > 0x3000 } }.associateWith { "<$it>" } else emptyMap()
+        if (on) lines.filter { line -> line.any { it.code > 0x3000 } }.associateWith { com.lechixy.lyri.data.romanize.Romanized("<$it>") } else emptyMap()
     }
 }
 

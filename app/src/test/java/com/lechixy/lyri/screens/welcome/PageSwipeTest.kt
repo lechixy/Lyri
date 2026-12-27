@@ -7,15 +7,15 @@ class PageSwipeTest {
     private fun WelcomeStep.pulled(pull: Float, speed: Float = 0f) = afterPull(pull, speed, 400f)
 
     @Test fun aLongPullTurnsThePage() {
-        assertEquals(WelcomeStep.Backup, WelcomeStep.Access.pulled(0.4f))
-        assertEquals(WelcomeStep.Hello, WelcomeStep.Access.pulled(-0.4f))
+        assertEquals(WelcomeStep.Elsewhere, WelcomeStep.Access.pulled(0.4f))
+        assertEquals(WelcomeStep.Look, WelcomeStep.Access.pulled(-0.4f))
     }
 
     @Test fun aShortPullDoesNot() = assertEquals(WelcomeStep.Access, WelcomeStep.Access.pulled(0.2f))
 
     @Test fun aFlickTurnsThePageWhateverTheDistance() {
-        assertEquals(WelcomeStep.Backup, WelcomeStep.Access.pulled(0.05f, 900f))
-        assertEquals(WelcomeStep.Hello, WelcomeStep.Access.pulled(-0.05f, -900f))
+        assertEquals(WelcomeStep.Elsewhere, WelcomeStep.Access.pulled(0.05f, 900f))
+        assertEquals(WelcomeStep.Look, WelcomeStep.Access.pulled(-0.05f, -900f))
     }
 
     @Test fun aFlickBackLetsGo() = assertEquals(WelcomeStep.Access, WelcomeStep.Access.pulled(0.6f, -900f))

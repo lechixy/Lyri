@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.lechixy.lyri.data.lyrics.LyricWord
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -201,13 +204,65 @@ class LyricsListTest {
         assertEquals((list.bottom - list.top).value * 0.33f, ((bounds.top + bounds.bottom) / 2 - list.top).value, 12f)
     }
 
+    /** The reading of the current line fills with its words, and stays as it is when the user does not want that. */
+    @Test fun aReadingFillsWithTheWords() {
+        val words = listOf(LyricWord("君の", 0, 4_000), LyricWord("世界", 4_000, 8_000))
+        val song = listOf(LyricRow.Line(LyricLine("君の世界", 0, 8_000, words), 8_000))
+        val reading = com.lechixy.lyri.data.romanize.Romanized("kimino sekai", listOf(com.lechixy.lyri.data.romanize.ReadMark(0, 0), com.lechixy.lyri.data.romanize.ReadMark(6, 2), com.lechixy.lyri.data.romanize.ReadMark(11, 4)))
+        val fill = mutableStateOf(true)
+        compose.setContent {
+            CompositionLocalProvider(LocalRomanizedFill provides fill.value, LocalContentColor provides Color.White) {
+                LyricsList(song, { 4_000L }, Modifier.height(700.dp).fillMaxWidth().background(Color.Black).testTag("lyrics"), romanized = mapOf("君の世界" to reading))
+            }
+        }
+        fun brightest(): Pair<Float, Float> {
+            compose.waitForIdle()
+            val image = compose.onNodeWithText("kimino sekai", useUnmergedTree = true).captureToImage().toPixelMap()
+            fun side(columns: IntRange) = columns.maxOf { x -> (0 until image.height).maxOf { y -> image[x, y].luminance() } }
+            val ink = (0 until image.width).filter { x -> (0 until image.height).any { y -> image[x, y].luminance() > 0.08f } }
+            val width = ink.last() - ink.first()
+            return side(ink.first()..ink.first() + width / 4) to side(ink.last() - width / 5..ink.last())
+        }
+        val (sung, unsung) = brightest()
+        assertTrue("$sung and $unsung", sung > 0.8f && unsung < 0.4f)
+        fill.value = false
+        val (start, end) = brightest()
+        assertEquals(start, end, 0.08f)
+    }
+
+    /** Translations that come later push the lines apart little by little, and the current line keeps its place. */
+    @Test fun notesComeInAndTheCurrentLineStays() {
+        val rows = List(20) { LyricRow.Line(LyricLine("line $it", it * 10_000L, (it + 1) * 10_000L), (it + 1) * 10_000L) }
+        val notes = mutableStateOf(emptyMap<String, String>())
+        compose.setContent { LyricsList(rows, { 85_000L }, Modifier.height(700.dp).fillMaxWidth().testTag("lyrics"), motionAllowed = true, particles = false, translated = notes.value) }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        fun height() = compose.onNodeWithText("line 8", substring = true).getUnclippedBoundsInRoot().run { (bottom - top).value }
+        fun centre() = compose.onNodeWithText("line 8", substring = true).getUnclippedBoundsInRoot().run { (bottom + top).value / 2 }
+        val before = height()
+        val place = centre()
+        notes.value = rows.associate { it.line.text to "meaning of ${it.line.text}" }
+        val heights = List(60) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("Frame $it", place, centre(), 9f)
+            height()
+        }
+        assertTrue("$before $heights", heights.count { it > before + 1 && it < heights.last() - 1 } > 5 && heights.last() > before + 10)
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(place, centre(), 1.5f)
+        notes.value = emptyMap()
+        compose.mainClock.advanceTimeBy(2_500)
+        assertEquals(before, height(), 0.5f)
+        assertEquals(place, centre(), 1.5f)
+    }
+
     /** In a duet the second singer's lines stand at the far side, and nobody's line takes the whole width. */
     @Test fun theSecondSingerStandsAtTheOtherSide() {
         val duet = listOf(
             LyricRow.Line(LyricLine("mine", 0, 10_000), 10_000),
             LyricRow.Line(LyricLine("yours", 10_000, 20_000, second = true), 20_000),
         )
-        compose.setContent { LyricsList(duet, { 5_000L }, Modifier.height(700.dp).fillMaxWidth().testTag("lyrics"), romanized = mapOf("yours" to "reading")) }
+        compose.setContent { LyricsList(duet, { 5_000L }, Modifier.height(700.dp).fillMaxWidth().testTag("lyrics"), romanized = mapOf("yours" to com.lechixy.lyri.data.romanize.Romanized("reading"))) }
         compose.waitForIdle()
         val image = compose.onNodeWithTag("lyrics").captureToImage()
         val pixels = image.toPixelMap()

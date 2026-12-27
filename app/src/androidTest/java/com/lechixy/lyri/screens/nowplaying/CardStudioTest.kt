@@ -181,4 +181,23 @@ class CardStudioTest {
         compose.waitForIdle()
         assertTrue(closed)
     }
+
+    /** What the lines mean stands under them, and makes them smaller where the card is full; the card names Google Translate. */
+    @Test fun aCardWithItsTranslation() {
+        val plain = content("Kalbim ate\u015F gibi yanar", "Seni seviyorum bu gece", "Uzun geceler boyunca hep seni bekledim", "Sabah olmadan gel")
+        val meanings = plain.lines.map { it.line.text }.zip(listOf("My heart burns like fire", "I love you tonight", "Through the long nights I have always waited for you", "Come before the morning")).toMap()
+        val card = LyricCardContent(plain.lines, plain.themes, plain.title, plain.artist, plain.album, plain.cover, meanings)
+        assertTrue(card.hasTranslation && !plain.hasTranslation)
+        val voices = cardVoices(card)
+        for (shape in CardShape.entries) for (side in CardSide.entries) {
+            val frame = CardFrame(shape, side)
+            val laid = layCard(card, voices, frame, emptySet(), effects.sheet)
+            laid.voices.forEachIndexed { index, placed ->
+                val bottom = placed.y + placed.layout.height + placed.note!!.height
+                assertTrue("$shape $index", bottom < (laid.voices.getOrNull(index + 1)?.y ?: (laid.height - 84f - 132f)))
+            }
+            save("card-translated-$shape-$side", lyricCard(card, CardDesign(frame), effects.sheet))
+        }
+        assertTrue(layCard(card, voices, CardFrame(translation = false), emptySet(), effects.sheet).voices.all { it.note == null })
+    }
 }

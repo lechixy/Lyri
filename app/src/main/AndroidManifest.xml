@@ -93,6 +93,10 @@
             </intent-filter>
         </service>
 
+        <receiver
+            android:name=".service.ReminderReceiver"
+            android:exported="false" />
+
         <service
             android:name=".service.LyricsOverlayService"
             android:exported="false"

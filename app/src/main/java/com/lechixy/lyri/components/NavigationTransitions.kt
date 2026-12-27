@@ -23,3 +23,7 @@ internal fun navigationPopEnter(): EnterTransition =
 
 internal fun navigationPopExit(): ExitTransition =
     fadeOut(tween(300)) + scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.98f)
+
+/** With the back gesture the pages move themselves, see [BackPage]; the host only keeps both until they are done. */
+internal fun backEnter(): EnterTransition = EnterTransition.None
+internal fun backExit(): ExitTransition = fadeOut(tween(BACK_MS), targetAlpha = 1f)

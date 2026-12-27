@@ -1,5 +1,6 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import androidx.compose.ui.unit.em
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -35,10 +36,10 @@ import com.lechixy.lyri.screens.nowplaying.sung.SungLayout
 import com.lechixy.lyri.screens.nowplaying.sung.SungModel
 import com.lechixy.lyri.screens.nowplaying.sung.SungType
 
-/** The share of the window's height that the next line takes. */
+/** The share of the window's height that the next line takes, or what the line being sung means. */
 private const val NEXT_SHARE = 0.26f
 
-/** The line being sung, as large as the window allows, and the one after it. For lyrics without timing, the song's name. */
+/** The line being sung, as large as the window allows, and what it means or else the one after it. For lyrics without timing, the song's name. */
 @Composable
 internal fun MiniLyrics(state: NowPlayingUiState.Playing, particles: Boolean, nextLine: Boolean, accent: Color, modifier: Modifier = Modifier) {
     val frameTime = rememberFrameClock()
@@ -57,7 +58,8 @@ internal fun MiniLyrics(state: NowPlayingUiState.Playing, particles: Boolean, ne
         val active by remember(rows) { derivedStateOf { activeRowIndex(rows, position()) } }
         val density = LocalDensity.current
         val width = with(density) { maxWidth.toPx() }
-        val room = with(density) { (height * if (nextLine) 1 - NEXT_SHARE else 1f).toPx() }
+        val translated = timed.translated
+        val room = with(density) { (height * if (nextLine || translated.isNotEmpty()) 1 - NEXT_SHARE else 1f).toPx() }
         AnimatedContent(
             // Keyed by the song too, or the same line number of two songs would be one line.
             rows to index, Modifier.fillMaxSize(), contentKey = { (rows, index) -> System.identityHashCode(rows) to index }, label = "line",
@@ -77,7 +79,11 @@ internal fun MiniLyrics(state: NowPlayingUiState.Playing, particles: Boolean, ne
                     is LyricRow.Gap -> GapDots(row, shownRows === rows && active == shown, position, accent, motion, Modifier.fillMaxWidth())
                 }
                 val coming = (next as? LyricRow.Line ?: shownRows.getOrNull(shown + 2) as? LyricRow.Line)?.line?.text
-                if (nextLine && coming != null) Text(
+                val meaning = (row as? LyricRow.Line)?.meaning(translated)
+                if (meaning != null) Text(
+                    meaning, Modifier.fillMaxWidth().padding(top = height * 0.03f), style = lyricTextStyle(with(density) { (height * 0.1f).toSp() }, 600).copy(letterSpacing = 0.em, lineHeight = 1.15.em),
+                    color = LocalContentColor.current.copy(alpha = 0.72f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                ) else if (nextLine && coming != null) Text(
                     coming, Modifier.fillMaxWidth().padding(top = height * 0.05f), style = lyricTextStyle(with(density) { (height * 0.13f).toSp() }, 600),
                     color = LocalContentColor.current.copy(alpha = 0.58f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

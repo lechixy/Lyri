@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -55,6 +57,8 @@ class BarBubblesTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val emphasis = LyricEmphasis(ThemeCatalog.parseOrNull(context.assets.open("lyric-themes.json").bufferedReader().readText())!!)
+    private var overMobile = 0
+    private var download by mutableStateOf<com.lechixy.lyri.data.translate.LanguageDownload?>(null)
     private var settings by mutableStateOf(LyriSettings(tunnel = false))
     private var timed = true
     private val chrome = LyriChrome()
@@ -70,7 +74,7 @@ class BarBubblesTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             // The device's own density: a bubble has a window of its own, which takes no other.
-            CompositionLocalProvider(LocalLyriChrome provides chrome) {
+            CompositionLocalProvider(LocalLyriChrome provides chrome, LocalLanguageDownload provides download, LocalDownloadOverMobile provides { overMobile++ }) {
                 LyriTheme(darkTheme = true) {
                     Box(Modifier.requiredSize(widthDp.dp, heightDp.dp)) {
                         chrome.backdrop?.invoke()
@@ -148,11 +152,29 @@ class BarBubblesTest {
         compose.onNodeWithText(text(R.string.option_on)).performClick()
         run(300)
         assertTrue(settings.translate)
-        compose.onNodeWithText(text(R.string.translate_in_list)).assertDoesNotExist()
         settings = settings.copy(tunnel = true)
         run(900)
-        compose.onNodeWithText(text(R.string.translate_in_list)).assertExists()
         shoot("bubble-translate-tunnel")
+        // Both the bubble and the page say that a language is on its way.
+        val names = java.util.Locale.JAPANESE.getDisplayLanguage(context.resources.configuration.locales[0])
+        for (waiting in listOf(false, true)) {
+            download = com.lechixy.lyri.data.translate.LanguageDownload(setOf("ja"), waiting, mobile = waiting)
+            run(900)
+            compose.onAllNodesWithText(context.getString(if (waiting) R.string.translate_waiting else R.string.translate_downloading, names)).assertCountEquals(2)
+            shoot("bubble-translate-download-$waiting")
+        }
+        // Without Wi-Fi, mobile data is one tap away on both.
+        val mobile = compose.onAllNodesWithText(context.getString(R.string.translate_over_mobile, 30))
+        mobile.assertCountEquals(2)
+        for (index in 0..1) mobile[index].performClick()
+        assertEquals(2, overMobile)
+        download = download?.copy(mobile = false)
+        run(900)
+        mobile.assertCountEquals(0)
+        compose.onAllNodesWithText(context.getString(R.string.translate_offline, names)).assertCountEquals(2)
+        download = null
+        run(900)
+        compose.onAllNodesWithText(context.getString(R.string.translate_waiting, names)).assertCountEquals(0)
     }
 
     @Test fun theSongAndItsCoverAreChosenInOneBubble() {

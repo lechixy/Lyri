@@ -1,5 +1,6 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import com.lechixy.lyri.data.romanize.Romanized
 import com.lechixy.lyri.data.emphasis.ThemeStyle
 import com.lechixy.lyri.data.emphasis.Emphasis
 import com.lechixy.lyri.data.settings.TunnelWords
@@ -21,7 +22,7 @@ sealed interface LyricsUiState {
         val writers: List<String>? = null,
         val origin: LyricsOrigin = LyricsOrigin(),
         /** How lines in other scripts are read, by their text. */
-        val romanized: Map<String, String> = emptyMap(),
+        val romanized: Map<String, Romanized> = emptyMap(),
         /** What lines in another language mean, by their text. */
         val translated: Map<String, String> = emptyMap(),
     ) : LyricsUiState {
@@ -35,7 +36,7 @@ sealed interface LyricsUiState {
         val themes: Map<String, ThemeStyle> = emptyMap(),
         val writers: List<String>? = null,
         val origin: LyricsOrigin = LyricsOrigin(),
-        val romanized: Map<String, String> = emptyMap(),
+        val romanized: Map<String, Romanized> = emptyMap(),
         val translated: Map<String, String> = emptyMap(),
     ) : LyricsUiState
     data object Instrumental : LyricsUiState

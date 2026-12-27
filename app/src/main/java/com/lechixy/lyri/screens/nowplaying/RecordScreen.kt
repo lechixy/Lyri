@@ -354,7 +354,7 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
         }
     }
 
-    AlbumTheme(album, onBackdrop = true) { CompositionLocalProvider(LocalContentColor provides Color.White, LocalLyricScale provides (options.textSize ?: settings.textSize).scale) {
+    AlbumTheme(album, onBackdrop = true) { CompositionLocalProvider(LocalContentColor provides Color.White, LocalLyricScale provides (options.textSize ?: settings.textSize).scale, LocalRomanizedFill provides settings.romanizedFill) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), Alignment.Center) {
             val ready = phase == RecordPhase.Ready
             val ratio = options.shape.ratio
@@ -644,11 +644,17 @@ private fun Picture(
                     pageRoom, nowPlaying, settings, state.offsetMs, options.controls, frameTime, album.primary,
                     cover = { radius, size -> Cover(cover?.image, radius, pulsing, size.coverAura(album, !paused, motion, frameTime, pulse, pulsing::round)) },
                 ) { room ->
-                    if (pageTunnel) TunnelLyrics(lyrics.tunnel(tunnelWords), lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize(), words = tunnelWords)
+                    if (pageTunnel) Box(Modifier.fillMaxSize()) {
+                        TunnelLyrics(lyrics.tunnel(tunnelWords), lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize(), words = tunnelWords)
+                        TranslationCaption(lyrics.rows, lyrics.translated, position, motion, Modifier.align(Alignment.BottomCenter))
+                    }
                     else LyricsList(lyrics.rows, position, Modifier.fillMaxSize(), lyrics.themes, album.primary, motion, particles, room, romanized = lyrics.romanized, translated = lyrics.translated)
                 }
             }
-            RecordLook.Tunnel -> TunnelLyrics(lyrics.tunnel(tunnelWords), lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize(), words = tunnelWords)
+            RecordLook.Tunnel -> Box(Modifier.fillMaxSize()) {
+                TunnelLyrics(lyrics.tunnel(tunnelWords), lyrics.themes, position, sky, album.primary, motion, particles, stringResource(R.string.tunnel_description), Modifier.fillMaxSize(), words = tunnelWords)
+                TranslationCaption(lyrics.rows, lyrics.translated, position, motion, Modifier.align(Alignment.BottomCenter))
+            }
             RecordLook.Lines -> LyricsList(
                 lyrics.rows, position, Modifier.fillMaxSize(), lyrics.themes, album.primary, motion, particles, wide, romanized = lyrics.romanized, translated = lyrics.translated,
             )

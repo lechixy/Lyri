@@ -75,6 +75,7 @@ import com.lechixy.lyri.components.ColoredAppText
 import com.lechixy.lyri.data.emphasis.ThemeStyle
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.settings.LyriSettings
+import com.lechixy.lyri.data.settings.TunnelWords
 import com.lechixy.lyri.screens.library.LibraryViewModel
 import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.Night
@@ -83,19 +84,31 @@ import com.lechixy.lyri.screens.nowplaying.animatedAlbum
 import com.lechixy.lyri.screens.nowplaying.motion.rememberMotionAllowed
 import com.lechixy.lyri.screens.nowplaying.rememberTunnel
 import com.lechixy.lyri.screens.settings.SettingsViewModel
+import com.lechixy.lyri.screens.settings.rememberNotificationSwitch
 import com.lechixy.lyri.screens.settings.rememberOverlaySwitch
 import com.lechixy.lyri.util.openAppInfo
 import com.lechixy.lyri.util.openNotificationAccess
+import com.lechixy.lyri.util.openOwnNotifications
 import kotlinx.coroutines.delay
 
 /** The tour's pages in their order, each with colours of its own. */
 internal enum class WelcomeStep(val tint: AlbumColors) {
-    Hello(AlbumColors(Color(0xFFD9B8FF), Color(0xFFFF9CCB), Color(0xFFAECFFF))),
-    Access(AlbumColors(Color(0xFF9BE8C8), Color(0xFF9FCAF5), Color(0xFFD5F5A8))),
-    Backup(AlbumColors(Color(0xFF9FDDF5), Color(0xFFA9F0C6), Color(0xFFC9B6FF))),
+    /** Aqua Splash, as the logo. */
+    Hello(AlbumColors(Color(0xFF85CED1), Color(0xFFC8F2E6), Color(0xFF8FBFF2))),
     Look(AlbumColors(Color(0xFFFFB9D8), Color(0xFFFFD08A), Color(0xFFD9B8FF))),
-    Floating(AlbumColors(Color(0xFFA9C4FF), Color(0xFFC9B6FF), Color(0xFF9BE8E4))),
+    Access(AlbumColors(Color(0xFF9BE8C8), Color(0xFF9FCAF5), Color(0xFFD5F5A8))),
+    /** What Lyri does while another app is open. */
+    Elsewhere(AlbumColors(Color(0xFFA9C4FF), Color(0xFFC9B6FF), Color(0xFF9BE8E4))),
     Ready(AlbumColors(Color(0xFFFFDC8F), Color(0xFFFFA9B8), Color(0xFFC9B6FF))),
+}
+
+/** The ways to show lyrics that the tour offers. */
+internal enum class WelcomeLook(val tunnel: Boolean, val words: TunnelWords?) {
+    List(false, null), Words(true, TunnelWords.Flying), Lines(true, TunnelWords.Lines);
+
+    companion object {
+        fun of(tunnel: Boolean, words: TunnelWords) = if (!tunnel) List else if (words == TunnelWords.Lines) Lines else Words
+    }
 }
 
 /** What the tour knows about the device and the user's choices so far. */
@@ -103,9 +116,11 @@ internal data class WelcomeState(
     val hasAccess: Boolean = false,
     /** The song Lyri can see now. */
     val song: NowPlaying? = null,
-    val tunnel: Boolean = false,
+    val look: WelcomeLook = WelcomeLook.List,
     val canFloat: Boolean = false,
     val floating: Boolean = false,
+    /** Whether Lyri may send notifications. */
+    val notifies: Boolean = false,
     /** Whether a backup of an earlier install is at hand. */
     val backupFound: Boolean = false,
     /** False while a backup is looked for or read. */
@@ -122,8 +137,9 @@ internal data class WelcomeState(
 internal class WelcomeActions(
     val onAccess: () -> Unit = {},
     val onAppInfo: () -> Unit = {},
-    val onTunnel: (Boolean) -> Unit = {},
+    val onLook: (WelcomeLook) -> Unit = {},
     val onFloating: (Boolean) -> Unit = {},
+    val onNotify: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onPickBackup: () -> Unit = {},
     val onDone: () -> Unit = {},
@@ -142,7 +158,10 @@ fun WelcomeScreen(viewModel: SettingsViewModel, library: LibraryViewModel = hilt
     val again = remember { viewModel.tourAgain.value }
     val themes by library.themes.collectAsStateWithLifecycle()
     val motion = rememberMotionAllowed(particles = true)
-    val overlay = rememberOverlaySwitch()
+    val overlay = rememberOverlaySwitch(asksForNotifications = false) // the switch beside it does
+    val notifications = rememberNotificationSwitch()
+    // Only the system can take the permission back.
+    val onNotify by rememberUpdatedState(if (notifications.allowed) context::openOwnNotifications else notifications.ask)
     val backup by rememberUpdatedState(LocalSettingsBackupActions.current)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -156,10 +175,11 @@ fun WelcomeScreen(viewModel: SettingsViewModel, library: LibraryViewModel = hilt
     }
     val styles = remember(themes) { themes.orEmpty().filter { it.id in SampleThemes }.associate { it.id to it.style } }
     WelcomeTour(
-        WelcomeState(hasAccess, song, rememberTunnel(settings ?: LyriSettings(), motion), overlay.allowed, overlay.on, backup?.restoreFoundBackup != null, backup?.tourImportEnabled == true, styles, motion, again),
+        WelcomeState(hasAccess, song, WelcomeLook.of(rememberTunnel(settings ?: LyriSettings(), motion), (settings ?: LyriSettings()).tunnelWords), overlay.allowed, overlay.on, notifications.allowed, backup?.restoreFoundBackup != null, backup?.tourImportEnabled == true, styles, motion, again),
         remember(viewModel, context, overlay.allowed) {
             WelcomeActions(
-                context::openNotificationAccess, context::openAppInfo, viewModel::setTunnel, overlay.onChange,
+                context::openNotificationAccess, context::openAppInfo, { viewModel.setLook(it.tunnel, it.words) }, overlay.onChange,
+                onNotify = { onNotify() },
                 onRestore = { backup?.restoreFoundBackup?.invoke() }, onPickBackup = { backup?.tourImport?.invoke() },
                 onDone = {
                     // Whoever leaves the tour without a restore has turned the offer down.
@@ -259,9 +279,8 @@ private fun Pages(pages: Transition<WelcomeStep>, state: WelcomeState, actions: 
                 when (page) {
                     WelcomeStep.Hello -> HelloArt(state.styles, state.motion, fill)
                     WelcomeStep.Access -> AccessArt(state.hasAccess, tint, state.motion, fill)
-                    WelcomeStep.Backup -> AccessArt(state.backupFound, tint, state.motion, fill, from = R.drawable.ic_folder)
-                    WelcomeStep.Look -> LookArt(state.tunnel, tint, state.motion, fill)
-                    WelcomeStep.Floating -> FloatingArt(state.floating, tint, state.motion, fill)
+                    WelcomeStep.Look -> LookArt(state.look, tint, state.motion, fill)
+                    WelcomeStep.Elsewhere -> ElsewhereArt(state.floating, state.notifies, tint, state.motion, fill)
                     WelcomeStep.Ready -> ReadyArt(state.hasAccess, tint, state.motion, fill)
                 }
             }

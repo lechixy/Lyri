@@ -79,9 +79,8 @@ internal fun WelcomePage(step: WelcomeStep, state: WelcomeState, actions: Welcom
     val (title, body) = when (step) {
         WelcomeStep.Hello -> R.string.welcome_title to R.string.welcome_body
         WelcomeStep.Access -> R.string.welcome_access_title to R.string.welcome_access_body
-        WelcomeStep.Backup -> R.string.welcome_backup_title to if (state.backupFound) R.string.welcome_backup_found_body else R.string.welcome_backup_body
         WelcomeStep.Look -> R.string.welcome_look_title to R.string.welcome_look_body
-        WelcomeStep.Floating -> R.string.welcome_floating_title to R.string.welcome_floating_body
+        WelcomeStep.Elsewhere -> R.string.welcome_elsewhere_title to R.string.welcome_elsewhere_body
         WelcomeStep.Ready -> if (state.hasAccess) R.string.welcome_done_title to R.string.welcome_done_body else R.string.welcome_almost_title to R.string.welcome_almost_body
     }
     val align = if (centered) TextAlign.Center else TextAlign.Start
@@ -93,11 +92,10 @@ internal fun WelcomePage(step: WelcomeStep, state: WelcomeState, actions: Welcom
             Text(stringResource(title), Modifier.fillMaxWidth().arrive(0, state.motion).semantics { heading() }, style = lyricTextStyle(34.sp), textAlign = align)
             Text(stringResource(body), Modifier.fillMaxWidth().arrive(1, state.motion), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, textAlign = align)
             when (step) {
-                WelcomeStep.Hello -> {}
+                WelcomeStep.Hello -> BackupOffer(state, actions)
                 WelcomeStep.Access -> AccessPage(state, actions, asked)
-                WelcomeStep.Backup -> BackupPage(state, actions)
                 WelcomeStep.Look -> LookPage(state, actions)
-                WelcomeStep.Floating -> FloatingPage(state, actions)
+                WelcomeStep.Elsewhere -> ElsewherePage(state, actions)
                 WelcomeStep.Ready -> ReadyPage(state, onStep)
             }
         }
@@ -168,12 +166,14 @@ private fun Notice(title: String, body: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Brings back the backup that was found, or one the user picks. */
+/** For whoever was here before: brings back the backup that was found, or one the user picks. */
 @Composable
-private fun BackupPage(state: WelcomeState, actions: WelcomeActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (state.backupFound) FileAction(R.drawable.ic_reset, R.string.settings_backup_restore, state.backupReady, actions.onRestore, Modifier.arrive(2, state.motion))
-        FileAction(R.drawable.ic_folder, R.string.settings_backup_choose_file, state.backupReady, actions.onPickBackup, Modifier.arrive(3, state.motion))
+private fun BackupOffer(state: WelcomeState, actions: WelcomeActions) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+        if (state.backupFound) FileAction(R.drawable.ic_reset, R.string.welcome_backup_restore, state.backupReady, actions.onRestore, Modifier.arrive(2, state.motion))
+        TextButton(actions.onPickBackup, Modifier.arrive(3, state.motion), state.backupReady) {
+            Text(stringResource(if (state.backupFound) R.string.settings_backup_choose_file else R.string.welcome_backup_have))
+        }
     }
 }
 
@@ -192,18 +192,21 @@ private fun FileAction(icon: Int, title: Int, enabled: Boolean, onClick: () -> U
 @Composable
 private fun LookPage(state: WelcomeState, actions: WelcomeActions) {
     Column(Modifier.selectableGroup(), Arrangement.spacedBy(10.dp)) {
-        Choice(R.drawable.ic_nav_lyrics, R.string.welcome_look_list, R.string.welcome_look_list_body, !state.tunnel, { actions.onTunnel(false) }, Modifier.arrive(2, state.motion))
-        Choice(R.drawable.ic_tunnel, R.string.welcome_look_tunnel, R.string.welcome_look_tunnel_body, state.tunnel, { actions.onTunnel(true) }, Modifier.arrive(3, state.motion))
+        Choice(R.drawable.ic_nav_lyrics, R.string.welcome_look_list, R.string.welcome_look_list_body, WelcomeLook.List, state, actions, 2)
+        Choice(R.drawable.ic_tunnel, R.string.welcome_look_words, R.string.welcome_look_words_body, WelcomeLook.Words, state, actions, 3)
+        Choice(R.drawable.ic_tunnel, R.string.welcome_look_lines, R.string.welcome_look_lines_body, WelcomeLook.Lines, state, actions, 4)
     }
 }
 
 @Composable
-private fun Choice(icon: Int, title: Int, body: Int, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier) {
+private fun Choice(icon: Int, title: Int, body: Int, look: WelcomeLook, state: WelcomeState, actions: WelcomeActions, order: Int) {
+    val chosen = state.look == look
     val primary = MaterialTheme.colorScheme.primary
     val fill by animateColorAsState(if (chosen) primary.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f), label = "fill")
     val edge by animateColorAsState(if (chosen) primary.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.1f), label = "edge")
     Row(
-        modifier.fillMaxWidth().clip(CardShape).background(fill).border(1.5.dp, edge, CardShape).selectable(chosen, role = Role.RadioButton, onClick = onChoose).padding(16.dp),
+        Modifier.arrive(order, state.motion).fillMaxWidth().clip(CardShape).background(fill).border(1.5.dp, edge, CardShape)
+            .selectable(chosen, role = Role.RadioButton, onClick = { actions.onLook(look) }).padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
         IconSpot(icon, chosen)
@@ -216,36 +219,45 @@ private fun Choice(icon: Int, title: Int, body: Int, chosen: Boolean, onChoose: 
 }
 
 @Composable
-private fun FloatingPage(state: WelcomeState, actions: WelcomeActions) {
-    val body = when {
+private fun ElsewherePage(state: WelcomeState, actions: WelcomeActions) {
+    val floating = when {
         state.floating -> R.string.welcome_floating_on
         state.canFloat -> R.string.welcome_floating_ready
         else -> R.string.welcome_floating_ask
     }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SwitchCard(
+            R.drawable.ic_notifications, R.string.welcome_notify_switch, if (state.notifies) R.string.welcome_notify_on else R.string.welcome_notify_ask,
+            state.notifies, { actions.onNotify() }, Modifier.arrive(2, state.motion),
+        )
+        SwitchCard(R.drawable.ic_apps, R.string.welcome_floating_switch, floating, state.floating, actions.onFloating, Modifier.arrive(3, state.motion))
+    }
+}
+
+@Composable
+private fun SwitchCard(icon: Int, title: Int, body: Int, on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
     Row(
-        Modifier.arrive(2, state.motion).fillMaxWidth().clip(CardShape).background(Color.White.copy(alpha = 0.07f))
-            .toggleable(state.floating, role = Role.Switch, onValueChange = actions.onFloating).padding(16.dp),
+        modifier.fillMaxWidth().clip(CardShape).background(Color.White.copy(alpha = 0.07f)).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(16.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
-        IconSpot(R.drawable.ic_apps, state.floating)
+        IconSpot(icon, on)
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.welcome_floating_switch), style = MaterialTheme.typography.titleMedium)
-            AnimatedContent(body, transitionSpec = { fadeIn(tween(220, 60)) togetherWith fadeOut(tween(120)) }, label = "floating") {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            AnimatedContent(body, transitionSpec = { fadeIn(tween(220, 60)) togetherWith fadeOut(tween(120)) }, label = "switch") {
                 Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Switch(state.floating, null)
+        Switch(on, null)
     }
 }
 
 /** What is set up, with a way back to what is not. */
 @Composable
 private fun ReadyPage(state: WelcomeState, onStep: (WelcomeStep) -> Unit) {
-    val look = stringResource(if (state.tunnel) R.string.welcome_look_tunnel else R.string.welcome_look_list)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Summary(state.hasAccess, stringResource(if (state.hasAccess) R.string.welcome_sum_access_on else R.string.welcome_sum_access_off), { onStep(WelcomeStep.Access) }, Modifier.arrive(2, state.motion))
-        Summary(true, stringResource(R.string.welcome_sum_look, look), { onStep(WelcomeStep.Look) }, Modifier.arrive(3, state.motion))
-        Summary(state.floating, stringResource(if (state.floating) R.string.welcome_sum_floating_on else R.string.welcome_sum_floating_off), { onStep(WelcomeStep.Floating) }, Modifier.arrive(4, state.motion))
+        Summary(state.notifies, stringResource(if (state.notifies) R.string.welcome_sum_notify_on else R.string.welcome_sum_notify_off), { onStep(WelcomeStep.Elsewhere) }, Modifier.arrive(3, state.motion))
+        Summary(state.floating, stringResource(if (state.floating) R.string.welcome_sum_floating_on else R.string.welcome_sum_floating_off), { onStep(WelcomeStep.Elsewhere) }, Modifier.arrive(4, state.motion))
     }
 }
 

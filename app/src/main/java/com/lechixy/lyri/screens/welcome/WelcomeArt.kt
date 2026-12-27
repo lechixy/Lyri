@@ -52,7 +52,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,12 +113,12 @@ private fun Disc(icon: Int, tint: Color, size: Dp, modifier: Modifier = Modifier
 
 /** The song on its way from the music app to Lyri; the way closes with a tick once Lyri may see it. */
 @Composable
-internal fun AccessArt(granted: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier, from: Int = R.drawable.ic_music_note) {
+internal fun AccessArt(granted: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
     val flow by loop(motion, 1600)
     val joined by animateFloatAsState(if (granted) 1f else 0f, tween(if (motion) 700 else 0), label = "joined")
     Box(modifier, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Disc(from, tint.secondary, 92.dp)
+            Disc(R.drawable.ic_music_note, tint.secondary, 92.dp)
             Canvas(Modifier.size(104.dp, 40.dp)) {
                 val middle = size.height / 2
                 repeat(5) { dot ->
@@ -150,16 +152,17 @@ internal fun TickBadge(color: Color, size: Dp) {
     Box(Modifier.size(size).background(color, CircleShape), Alignment.Center) { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(size * 0.62f), Color.Black) }
 }
 
-/** The chosen view in miniature: lines that flow down the page, or words that fly out of the depth. */
+/** The chosen view in miniature: lines that flow down the page, words that fly out of the depth, or a line that builds up in the middle. */
 @Composable
-internal fun LookArt(tunnel: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
+internal fun LookArt(look: WelcomeLook, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
     val time by loop(motion, 6400, still = 0.32f)
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(Modifier.size(280.dp, 180.dp).clip(RoundedCornerShape(28.dp)).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(28.dp))) {
-            Crossfade(tunnel, animationSpec = tween(if (motion) 420 else 0), label = "look") { flying ->
+            Crossfade(look, animationSpec = tween(if (motion) 420 else 0), label = "look") { shown ->
                 Canvas(Modifier.fillMaxSize()) {
                     val brush = Brush.linearGradient(tint.list)
-                    if (flying) repeat(6) { word ->
+                    if (shown == WelcomeLook.Lines) buildingLine(brush, time)
+                    else if (shown == WelcomeLook.Words) repeat(6) { word ->
                         val depth = (word / 6f + time * 2) % 1f
                         val scale = 0.12f + depth * depth * 1.5f
                         val angle = word * 2.4f
@@ -190,9 +193,39 @@ internal fun LookArt(tunnel: Boolean, tint: AlbumColors, motion: Boolean, modifi
     }
 }
 
-/** Another app with the lyrics' card over it; the card is only hinted at while it is [on] no longer. */
+/** Two rows of words, as shares of the width; those of a second line are other ones. */
+private val LineWords = listOf(listOf(listOf(0.2f, 0.32f, 0.16f), listOf(0.36f, 0.22f)), listOf(listOf(0.3f, 0.26f), listOf(0.16f, 0.24f, 0.28f)))
+
+/** A line that comes word by word, stands whole for a moment and then flies past. */
+private fun DrawScope.buildingLine(brush: Brush, time: Float) {
+    val at = time * 2 % 2
+    val rows = LineWords[at.toInt()]
+    val part = at % 1f
+    val leaving = ((part - 0.82f) / 0.18f).coerceIn(0f, 1f)
+    val gap = 10.dp.toPx()
+    val height = 24.dp.toPx()
+    val count = rows.sumOf { it.size }
+    var word = 0
+    scale(1 + leaving * leaving * 0.9f) {
+        rows.forEachIndexed { index, row ->
+            var left = (size.width - row.sumOf { it.toDouble() }.toFloat() * size.width - gap * (row.size - 1)) / 2
+            val middle = size.height / 2 + (index - 0.5f) * (height + gap)
+            row.forEach { share ->
+                val wide = share * size.width
+                val come = ((part - word * 0.6f / count) / 0.09f).coerceIn(0f, 1f)
+                val grown = 0.4f + 0.6f * (1 - (1 - come) * (1 - come))
+                val bar = Size(wide * grown, height * grown)
+                if (come > 0f) drawRoundRect(brush, Offset(left + (wide - bar.width) / 2, middle - bar.height / 2), bar, CornerRadius(bar.height / 2), alpha = come * (1 - leaving))
+                left += wide + gap
+                word++
+            }
+        }
+    }
+}
+
+/** Another app with a notification and the lyrics' card over it; what is not on is only hinted at. */
 @Composable
-internal fun FloatingArt(on: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
+internal fun ElsewhereArt(on: Boolean, notifies: Boolean, tint: AlbumColors, motion: Boolean, modifier: Modifier = Modifier) {
     val drift by loop(motion, 5200, still = 0f)
     val shown by animateFloatAsState(if (on) 1f else 0f, if (motion) spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow) else tween(0), label = "card")
     val shape = RoundedCornerShape(28.dp)
@@ -204,8 +237,19 @@ internal fun FloatingArt(on: Boolean, tint: AlbumColors, motion: Boolean, modifi
                 }
             }
         }
+        val told by animateFloatAsState(if (notifies) 1f else 0f, if (motion) spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow) else tween(0), label = "notification")
         Row(
-            Modifier.offset(y = 6.dp).graphicsLayer {
+            Modifier.offset(y = (-68).dp).graphicsLayer {
+                translationY = (told - 1) * 10.dp.toPx()
+                alpha = (0.35f + told * 0.65f).coerceIn(0f, 1f)
+            }.size(212.dp, 36.dp).background(Color(0xFF15161F), RoundedCornerShape(18.dp)).border(1.5.dp, tint.tertiary.copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(horizontal = 12.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_notifications), null, Modifier.size(16.dp), tint.tertiary)
+            Box(Modifier.size(120.dp, 8.dp).background(Color.White.copy(alpha = 0.3f), CircleShape))
+        }
+        Row(
+            Modifier.offset(y = 24.dp).graphicsLayer {
                 val turn = drift * 2 * PI
                 translationX = (sin(turn) * 14.dp.toPx()).toFloat()
                 translationY = (cos(turn) * 7.dp.toPx()).toFloat()

@@ -1,5 +1,6 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.Stable
@@ -197,7 +198,11 @@ fun TimedLyrics(
         }
         Box(if (tunnel || !listWidth.isSpecified) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight()) {
             if (picks.open) Box(Modifier.align(Alignment.BottomCenter)) { picked?.invoke(picks.lines(lyrics.rows), picks::clear) }
-            else ModeNotice(timing, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
+            else Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (tunnel) TranslationCaption(lyrics.rows, lyrics.translated, positionProvider, motion)
+                LanguageDownloadNotice(accent, motion)
+                ModeNotice(timing, motion, accent, touches)
+            }
         }
     }
 }
@@ -273,7 +278,7 @@ private fun EdgeLightButton(state: LyricsControlsState) = BubbleButton(
 @Composable
 private fun TranslateButton(state: LyricsControlsState) = BubbleButton(
     R.drawable.ic_translate, stringResource(R.string.settings_translate), state.settings.translate, state.accent,
-) { TranslateChoices(state.settings.translate, state.tunnel, state.actions.onTranslate, state.accent) }
+) { TranslateChoices(state.settings.translate, state.actions.onTranslate, state.accent) }
 
 @Composable
 private fun BackdropButton(state: LyricsControlsState) {
@@ -376,7 +381,12 @@ internal fun ModeNotice(timing: LyricsTiming, motion: Boolean, accent: Color, to
 fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, particles: Boolean, modifier: Modifier = Modifier) {
     val content = LocalContentColor.current
     // Romanized or translated lyrics are cut into lines, as each has its own under it.
-    val whole = lyrics.romanized.isEmpty() && lyrics.translated.isEmpty()
+    val noted = lyrics.romanized.isNotEmpty() || lyrics.translated.isNotEmpty()
+    // Notes that come later are let in, and the lines stay apart while they go.
+    val late = remember(lyrics.text) { !noted }
+    var cut by remember(lyrics.text) { mutableStateOf(noted) }
+    if (noted) cut = true
+    val whole = !cut
     val pieces = remember(lyrics.text, lyrics.emphasis, whole) {
         if (whole) return@remember listOf(plainPiece(lyrics, 0, lyrics.text.length))
         var start = 0
@@ -407,14 +417,18 @@ fun PlainLyrics(lyrics: LyricsUiState.Plain, accent: Color, motion: Boolean, par
                     },
                     Modifier.fillMaxWidth(),
                 ) { preview = Triple(index, it, SystemClock.uptimeMillis()) }
-                if (!whole) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
-                    UnderLine(piece.text, lyrics.romanized, type, Modifier.fillMaxWidth())
-                    UnderLine(piece.text, lyrics.translated, type, Modifier.fillMaxWidth())
+                if (!whole) Column(Modifier.fillMaxWidth()) {
+                    UnderLine(piece.text, lyrics.romanized[piece.text]?.text, type, Modifier.fillMaxWidth(), motion, index, late)
+                    UnderLine(piece.text, lyrics.translated[piece.text], type, Modifier.fillMaxWidth(), motion, index, late)
+                    NoteRoom(piece.text, Unit.takeIf { noted }, motion, Modifier, index, late) { Spacer(Modifier.height(10.dp)) }
                 }
             }
             LyricsCredits(lyrics.writers, lyrics.origin, LyricsTiming.Plain, accent, motion, Modifier.padding(top = 40.dp), lyrics.translated.isNotEmpty())
         }
-        ModeNotice(LyricsTiming.Plain, motion, accent, touches, Modifier.align(Alignment.BottomCenter))
+        Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            LanguageDownloadNotice(accent, motion)
+            ModeNotice(LyricsTiming.Plain, motion, accent, touches)
+        }
     }
 }
 

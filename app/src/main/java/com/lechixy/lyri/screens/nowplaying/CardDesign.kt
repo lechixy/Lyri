@@ -1,5 +1,7 @@
 package com.lechixy.lyri.screens.nowplaying
 
+import com.lechixy.lyri.data.lyrics.LyricLine
+import android.text.TextDirectionHeuristics
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -60,7 +62,11 @@ internal class LyricCardContent(
     val artist: String,
     val album: AlbumColors,
     val cover: ImageBitmap? = null,
-)
+    /** What lines mean, by their text. */
+    val translated: Map<String, String> = emptyMap(),
+) {
+    val hasTranslation = lines.any { it.meaning(translated) != null }
+}
 
 internal const val CARD_WIDTH = 1080
 
@@ -78,7 +84,7 @@ internal data class WordId(val voice: Int, val start: Int)
 internal data class WordStyle(val look: WordLook, val at: Float? = null, val tint: Int? = null)
 
 /** What decides where the words stand. [size] is a share of the largest text that fits. */
-internal data class CardFrame(val shape: CardShape = CardShape.Square, val side: CardSide = CardSide.Start, val size: Float = 1f, val song: Boolean = true)
+internal data class CardFrame(val shape: CardShape = CardShape.Square, val side: CardSide = CardSide.Start, val size: Float = 1f, val song: Boolean = true, val translation: Boolean = true)
 
 /** [look] is that of every themed word that has no style of its own in [words]. */
 internal data class CardDesign(
@@ -125,8 +131,13 @@ private const val MARGIN = 84f
 private const val COVER = 132f
 private const val LARGEST = 116f
 private const val SMALLEST = 34f
-/** The room between two lines, in em. */
+private const val SMALLEST_NOTE = 26f
+/** The size of a translation as a share of its line's, and the room between them in em of the line. */
+private const val NOTE_SHARE = 0.5f
+private const val NOTE_GAP = 0.08f
+/** The room between two lines, in em; more where meanings stand between them, so that each is seen with its own line. */
 private const val LINE_GAP = 0.3f
+private const val NOTED_LINE_GAP = 0.5f
 /** How long an effect lasts here; everything in it goes by shares of this. */
 internal const val CARD_BURST_MS = 700f
 /** The picture is about three times as fine as a screen's own points. */
@@ -140,8 +151,8 @@ private fun ownStyle(album: AlbumColors): ThemeStyle {
     return ThemeStyle(listOf(hex(mixOklab(Color.White, album.primary, 0.3f)), hex(album.primary)), listOf("✦", "✧"), 1, letters = "breathe")
 }
 
-/** A voice in its place, [y] from the top. [cues] are the words that its model's highlights belong to. */
-internal class LaidVoice(val voice: CardVoice, val layout: SungLayout, val y: Float, val cues: List<CardWord>)
+/** A voice in its place, [y] from the top, with what it means under it. [cues] are the words that its model's highlights belong to. */
+internal class LaidVoice(val voice: CardVoice, val layout: SungLayout, val y: Float, val cues: List<CardWord>, val note: SungLayout? = null)
 
 /** The words of a card in their places. [best] is where each word's effect looks best. */
 internal class LaidCard(val frame: CardFrame, val lit: Set<WordId>, val voices: List<LaidVoice>, val best: Map<WordId, Float>) {
@@ -157,6 +168,8 @@ internal class LaidCard(val frame: CardFrame, val lit: Set<WordId>, val voices: 
     fun at(point: Offset): CardWord? = voices.flatMap { it.voice.words }.map { word -> word to (boxes(word.id).minOfOrNull { it.distanceTo(point) } ?: Float.MAX_VALUE) }
         .filter { it.second < 26f }.minByOrNull { it.second }?.first
 }
+
+private fun rightToLeft(text: String) = TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length)
 
 private fun Rect.distanceTo(point: Offset) = hypot(maxOf(left - point.x, 0f, point.x - right), maxOf(top - point.y, 0f, point.y - bottom))
 
@@ -176,23 +189,36 @@ internal fun layCard(content: LyricCardContent, voices: List<CardVoice>, frame: 
     val width = CARD_WIDTH - 2 * MARGIN
     fun type(size: Float, voice: CardVoice) = SungType(size, 720, -0.025f, 1.2f, atEnd = frame.side == CardSide.End, centred = frame.side == CardSide.Middle).let { if (voice.backing) it.backing() else it }
     fun layouts(size: Float) = models.mapIndexed { index, model -> SungLayout(model, type(size, voices[index]), width) }
-    fun taken(laid: List<SungLayout>, size: Float) = laid.sumOf { it.height.toDouble() }.toFloat() + LINE_GAP * size * (laid.size - 1)
+    val notes = voices.map { voice -> voice.layer.line.text.let { text -> content.translated[text]?.takeIf { frame.translation }?.let { it to rightToLeft(text) } } }
+    val gap = if (notes.any { it != null }) NOTED_LINE_GAP else LINE_GAP
+    /** A meaning stands at the side of its line, also when only one of the two is written from the right. */
+    fun notes(size: Float) = notes.mapIndexed { index, note ->
+        note?.let { (text, mirrored) ->
+            val line = type(size, voices[index])
+            SungLayout(SungModel(LyricLine(text, 0, 0)), line.copy(sizePx = maxOf(SMALLEST_NOTE, line.sizePx * NOTE_SHARE), weight = 560, spacing = 0f, atEnd = line.atEnd != (mirrored != rightToLeft(text))), width)
+        }
+    }
+    fun taken(laid: List<SungLayout>, under: List<SungLayout?>, size: Float) =
+        laid.sumOf { it.height.toDouble() }.toFloat() + under.sumOf { note -> note?.let { it.height + NOTE_GAP * size }?.toDouble() ?: 0.0 }.toFloat() + gap * size * (laid.size - 1)
     fun breaksWords(size: Float) = voices.any { voice ->
         val paint = SungLayout.paint(type(size, voice))
         voice.layer.line.text.split(' ').any { paint.measureText(it) > width }
     }
     var size = LARGEST
     var laid = layouts(size)
-    while (size > SMALLEST && (taken(laid, size) > room || breaksWords(size))) {
+    var under = notes(size)
+    while (size > SMALLEST && (taken(laid, under, size) > room || breaksWords(size))) {
         size = maxOf(SMALLEST, size * 0.94f)
         laid = layouts(size)
+        under = notes(size)
     }
     if (frame.size != 1f) {
         size *= frame.size
         laid = layouts(size)
+        under = notes(size)
     }
-    var y = top + maxOf(0f, (room - taken(laid, size)) / 2)
-    val placed = laid.mapIndexed { index, layout -> LaidVoice(voices[index], layout, y, words[index]).also { y += layout.height + LINE_GAP * size } }
+    var y = top + maxOf(0f, (room - taken(laid, under, size)) / 2)
+    val placed = laid.mapIndexed { index, layout -> LaidVoice(voices[index], layout, y, words[index], under[index]).also { y += layout.height + (it.note?.let { note -> note.height + NOTE_GAP * size } ?: 0f) + gap * size } }
     val best = if (sheet == null) emptyMap() else words.flatten().associate { word -> word.id to bestMoment(sheet, styles[word.cue?.theme ?: OWN], word.text) }
     return LaidCard(frame, lit, placed, best)
 }
@@ -255,6 +281,7 @@ internal class CardCover(cover: ImageBitmap) {
 /** Draws cards. It keeps what it prepared for the words, so one serves one card, on one thread. */
 internal class CardPainter(private val content: LyricCardContent, private val cover: CardCover?, private val sheet: MotionSheet?) {
     private val painters = HashMap<Int, SungPainter>()
+    private val notePainter = SungPainter(null)
     private val scope = CanvasDrawScope()
     private val colors = SungColors(Color.White, Color.White, Color.White, content.album.primary)
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
@@ -282,7 +309,16 @@ internal class CardPainter(private val content: LyricCardContent, private val co
     }
 
     /** The words of [laid] in the looks of [style], each standing still at its [moment]. */
-    fun words(canvas: Canvas, laid: LaidCard, style: (CardWord) -> WordStyle, moment: (CardWord) -> Float) = laid.voices.forEachIndexed { index, placed ->
+    fun words(canvas: Canvas, laid: LaidCard, style: (CardWord) -> WordStyle, moment: (CardWord) -> Float) {
+        laid.voices.forEachIndexed { index, placed -> voice(canvas, index, placed, style, moment) }
+        // Its terms ask for the name wherever a translation is shown.
+        if (laid.voices.any { it.note != null }) {
+            val paint = TextPaint(SungLayout.paint(SungType(24f, 560, 0f, 1f))).apply { color = Color.White.copy(alpha = 0.5f).toArgb() }
+            canvas.drawText(GOOGLE_TRANSLATE, CARD_WIDTH - MARGIN - paint.measureText(GOOGLE_TRANSLATE), laid.height - MARGIN / 2 + 8f, paint)
+        }
+    }
+
+    private fun voice(canvas: Canvas, index: Int, placed: LaidVoice, style: (CardWord) -> WordStyle, moment: (CardWord) -> Float) {
         val palettes = placed.cues.mapIndexed { cue, word ->
             val look = style(word)
             if (look.look == WordLook.Plain) null
@@ -295,6 +331,12 @@ internal class CardPainter(private val content: LyricCardContent, private val co
                 painter.run {
                     draw(placed.layout, SungFrame(colors, base = Color.White.copy(alpha = if (placed.voice.backing) 0.78f else 1f), static = true, bursts = bursts), palettes)
                 }
+            }
+        }
+        val note = placed.note ?: return
+        canvas.withTranslation(MARGIN, placed.y + placed.layout.height + NOTE_GAP * placed.layout.em) {
+            scope.draw(CardDensity, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(this), Size(note.width, note.height)) {
+                notePainter.run { draw(note, SungFrame(colors, base = Color.White.copy(alpha = 0.72f), static = true), emptyList()) }
             }
         }
     }
@@ -331,6 +373,8 @@ internal class CardPainter(private val content: LyricCardContent, private val co
         }
     }
 }
+
+private const val GOOGLE_TRANSLATE = "Google Translate"
 
 /** The colours a word can take from the album instead of its theme's. */
 internal fun AlbumColors.tints(): List<Color> = listOf(primary, secondary, tertiary, Color.White)

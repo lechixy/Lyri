@@ -1,5 +1,8 @@
 package com.lechixy.lyri.screens.welcome
 
+import kotlin.math.sign
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
 import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
@@ -54,14 +57,15 @@ class WelcomeTourTest {
     private var ends = 0
     private var restores = 0
     private var picks = 0
+    private var questions = 0
 
     private fun text(id: Int, vararg values: Any) = context.getString(id, *values)
 
     private fun show(width: Int = 400, height: Int = 860) {
         compose.mainClock.autoAdvance = false
         val actions = WelcomeActions(
-            onAccess = { asks++ }, onTunnel = { state = state.copy(tunnel = it) }, onFloating = { state = state.copy(floating = it) }, onDone = { ends++ },
-            onRestore = { restores++ }, onPickBackup = { picks++ },
+            onAccess = { asks++ }, onLook = { state = state.copy(look = it) }, onFloating = { state = state.copy(floating = it) }, onDone = { ends++ },
+            onRestore = { restores++ }, onPickBackup = { picks++ }, onNotify = { questions++ },
         )
         compose.setContent {
             val metrics = context.resources.displayMetrics
@@ -78,15 +82,19 @@ class WelcomeTourTest {
     /** The clock stands still between frames, so `performScrollTo` would wait for ever; a finger does the scrolling. */
     private fun reveal(label: String): SemanticsNodeInteraction {
         val node = compose.onNodeWithText(label)
-        repeat(12) { turn ->
+        repeat(20) {
             val at = node.fetchSemanticsNode()
             if (at.boundsInRoot.height >= at.size.height * 0.9f) return node
-            compose.onNodeWithTag("page").performTouchInput {
-                val x = width * 0.75f
-                val (from, to) = if (turn < 6) 0.6f to 0.4f else 0.4f to 0.6f
-                swipe(Offset(x, height * from), Offset(x, height * to), 200)
+            val pages = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            val area = pages.fetchSemanticsNodes().first().boundsInRoot
+            val far = at.positionInRoot.y + at.size.height / 2f - area.center.y
+            pages[0].performTouchInput {
+                // Slowly, or it would fly past; the first bit of the way only tells a drag from a tap.
+                val by = far.coerceIn(-height * 0.3f, height * 0.3f) + viewConfiguration.touchSlop * sign(far)
+                // Along the empty edge: over a switch, a drag the page has no room for would count as a tap.
+                swipe(Offset(width * 0.01f, centerY + by / 2), Offset(width * 0.01f, centerY - by / 2), 900)
             }
-            run(500)
+            run(200)
         }
         return node
     }
@@ -109,7 +117,24 @@ class WelcomeTourTest {
         run(32)
         see(R.string.welcome_title)
         capture("$name-hello")
+        tap(R.string.welcome_backup_have)
+        assertEquals(1, picks)
+        compose.onNodeWithText(text(R.string.welcome_backup_restore)).assertDoesNotExist()
+        state = state.copy(backupFound = true)
+        run(1_300)
+        tap(R.string.welcome_backup_restore)
+        assertEquals(1, restores)
+        capture("$name-backup")
         tap(R.string.welcome_begin)
+        see(R.string.welcome_look_title)
+        capture("$name-look")
+        for ((label, look) in listOf(R.string.welcome_look_words to WelcomeLook.Words, R.string.welcome_look_lines to WelcomeLook.Lines)) {
+            tap(label)
+            compose.onNodeWithText(text(label)).assertIsSelected()
+            assertEquals(look, state.look)
+            capture("$name-look-${look.name}")
+        }
+        tap(R.string.welcome_next)
         see(R.string.welcome_access_not)
         capture("$name-access")
         compose.onNodeWithText(text(R.string.welcome_access_waiting)).assertDoesNotExist()
@@ -132,31 +157,22 @@ class WelcomeTourTest {
         capture("$name-granted")
 
         tap(R.string.welcome_next)
-        see(R.string.welcome_backup_body)
-        compose.onNodeWithText(text(R.string.settings_backup_restore)).assertDoesNotExist()
-        tap(R.string.settings_backup_choose_file)
-        assertEquals(1, picks)
-        state = state.copy(backupFound = true)
-        run(1_300)
-        see(R.string.welcome_backup_found_body)
-        capture("$name-backup")
-        tap(R.string.settings_backup_restore)
-        assertEquals(1, restores)
-        tap(R.string.welcome_next)
-        capture("$name-look")
-        tap(R.string.welcome_look_tunnel)
-        compose.onNodeWithText(text(R.string.welcome_look_tunnel)).assertIsSelected()
-        capture("$name-tunnel")
-        tap(R.string.welcome_next)
+        see(R.string.welcome_notify_ask)
         see(R.string.welcome_floating_ask)
-        capture("$name-floating")
+        capture("$name-elsewhere")
+        tap(R.string.welcome_notify_switch)
+        assertEquals(1, questions)
+        state = state.copy(notifies = true)
+        run(400)
+        see(R.string.welcome_notify_on)
         tap(R.string.welcome_floating_switch)
         compose.onNodeWithText(text(R.string.welcome_floating_switch)).assertIsOn()
-        capture("$name-floating-on")
+        capture("$name-elsewhere-on")
         tap(R.string.welcome_next)
         see(R.string.welcome_done_title)
         see(R.string.welcome_sum_access_on)
         see(R.string.welcome_sum_floating_on)
+        see(R.string.welcome_sum_notify_on)
         capture("$name-ready")
         assertEquals(0, ends)
         tap(R.string.welcome_start)
@@ -173,19 +189,22 @@ class WelcomeTourTest {
     @Test fun accessCanWait() {
         show()
         tap(R.string.welcome_begin)
-        tap(R.string.welcome_later)
-        see(R.string.welcome_backup_title)
-        tap(R.string.welcome_next)
         see(R.string.welcome_look_title)
+        tap(R.string.welcome_next)
+        tap(R.string.welcome_later)
+        see(R.string.welcome_elsewhere_title)
         assertEquals(0, asks)
         tap(R.string.welcome_next)
-        tap(R.string.welcome_next)
+        assertEquals(0, questions)
         see(R.string.welcome_almost_title)
+        see(R.string.welcome_sum_notify_off)
         capture("phone-almost")
         tap(R.string.welcome_sum_access_off)
         see(R.string.welcome_access_title)
-        compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
-        run(1_300)
+        repeat(2) {
+            compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
+            run(1_300)
+        }
         see(R.string.welcome_title)
         tap(R.string.welcome_skip)
         assertEquals(1, ends)
@@ -206,14 +225,14 @@ class WelcomeTourTest {
         see(R.string.welcome_title)
         pull(0.12f, 1_500)
         see(R.string.welcome_title)
-        compose.onNodeWithText(text(R.string.welcome_access_title)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.welcome_look_title)).assertDoesNotExist()
         pull(0.6f, 300)
-        see(R.string.welcome_access_title)
+        see(R.string.welcome_look_title)
         compose.onNodeWithText(text(R.string.welcome_title)).assertDoesNotExist()
         assertEquals(0, asks)
         pull(-0.6f, 300)
         see(R.string.welcome_title)
-        repeat(7) { pull(0.6f, 300) }
+        repeat(6) { pull(0.6f, 300) }
         see(R.string.welcome_almost_title)
         assertEquals(0, ends)
     }
@@ -224,9 +243,8 @@ class WelcomeTourTest {
         show()
         compose.onNodeWithText(text(R.string.welcome_close)).assertIsDisplayed()
         tap(R.string.welcome_begin)
+        tap(R.string.welcome_next)
         see(R.string.welcome_access_done)
-        tap(R.string.welcome_next)
-        tap(R.string.welcome_next)
         tap(R.string.welcome_next)
         see(R.string.welcome_floating_ready)
         assertEquals(0, asks)

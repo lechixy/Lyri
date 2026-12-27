@@ -1,5 +1,10 @@
 package com.lechixy.lyri.screens.settings
 
+import androidx.compose.ui.draw.clipToBounds
+import com.lechixy.lyri.components.backExit
+import com.lechixy.lyri.components.backEnter
+import com.lechixy.lyri.components.PageBackMotion
+import com.lechixy.lyri.components.BackPage
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -136,36 +141,41 @@ internal fun SettingsHost(
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 CompositionLocalProvider(LocalSettingsSplitPane provides wide) {
-                    NavHost(
-                        navController = nav,
-                        startDestination = OVERVIEW,
-                        modifier = Modifier.fillMaxSize(),
-                        enterTransition = { navigationEnter() },
-                        exitTransition = { navigationExit() },
-                        popEnterTransition = { navigationPopEnter() },
-                        popExitTransition = { navigationPopExit() },
-                    ) {
-                        composable(OVERVIEW) {
-                            if (paneIsWide) SettingsAboutScreen(releaseViewModel, currentBack)
-                            else Box(Modifier.padding(top = SearchFieldHeight)) { SettingsOverview(destinations, selectSection, releaseViewModel, currentBack) }
-                        }
-                        composable(SEARCH) {
-                            Box(Modifier.padding(top = if (paneIsWide) 0.dp else SearchFieldHeight)) {
-                                SettingsSearchScreen(query, viewModel, currentBack) { selectSection(SettingsDestinations.ABOUT) }
-                            }
-                        }
-                        SettingsDestinations.entries.forEach { section ->
-                            composable(section.name) {
-                                when (section) {
-                                    SettingsDestinations.ABOUT -> SettingsAboutScreen(releaseViewModel, currentBack)
-                                    else -> SettingsCategoryScreen(section, viewModel, currentBack)
+                    PageBackMotion(nav) {
+                        NavHost(
+                            navController = nav,
+                            startDestination = OVERVIEW,
+                            modifier = Modifier.fillMaxSize().clipToBounds(),
+                            enterTransition = { navigationEnter() },
+                            exitTransition = { navigationExit() },
+                            popEnterTransition = { navigationPopEnter() },
+                            popExitTransition = { navigationPopExit() },
+                            predictivePopEnterTransition = { _ -> backEnter() },
+                            predictivePopExitTransition = { _ -> backExit() },
+                        ) {
+                            composable(OVERVIEW) { BackPage {
+                                if (paneIsWide) SettingsAboutScreen(releaseViewModel, currentBack)
+                                else Box(Modifier.padding(top = SearchFieldHeight)) { SettingsOverview(destinations, selectSection, releaseViewModel, currentBack) }
+                            } }
+                            composable(SEARCH) { BackPage {
+                                Box(Modifier.padding(top = if (paneIsWide) 0.dp else SearchFieldHeight)) {
+                                    SettingsSearchScreen(query, viewModel, currentBack) { selectSection(SettingsDestinations.ABOUT) }
                                 }
+                            } }
+                            SettingsDestinations.entries.forEach { section ->
+                                composable(section.name) { BackPage {
+                                    when (section) {
+                                        SettingsDestinations.ABOUT -> SettingsAboutScreen(releaseViewModel, currentBack)
+                                        else -> SettingsCategoryScreen(section, viewModel, currentBack)
+                                    }
+                                } }
                             }
                         }
                     }
                 }
                 // Over the pages that leave room for it, so a page that opens or closes is not pushed down by it.
-                androidx.compose.animation.AnimatedVisibility(!wide && (overview || searching), enter = fadeIn(tween(240, delayMillis = 60)), exit = fadeOut(tween(150))) {
+                // It waits until the page that closes is out of its way.
+                androidx.compose.animation.AnimatedVisibility(!wide && (overview || searching), enter = fadeIn(tween(200, delayMillis = 260)), exit = fadeOut(tween(150))) {
                     Box(Modifier.fillMaxWidth().height(SearchFieldHeight), contentAlignment = Alignment.Center) {
                         Box(Modifier.widthIn(max = SettingsContentWidth).fillMaxWidth().padding(horizontal = 16.dp)) {
                             SettingsSearchField(if (searching) query else "", updateQuery) { keyboard?.hide() }

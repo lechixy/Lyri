@@ -1,5 +1,6 @@
 package com.lechixy.lyri.data.settings
 
+import java.time.LocalDate
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -97,9 +98,10 @@ class SettingsRepositoryTest {
 
     @Test fun translateRoundTrips() = runTest {
         val repo = repository()
-        repo.update { it.copy(translate = true) }
+        assertEquals(true, repo.settings.first().romanizedFill)
+        repo.update { it.copy(translate = true, romanizedFill = false) }
         assertEquals(true, repo.get(SettingsKeys.TRANSLATE).first())
-        assertEquals(true, repo.settings.first().translate)
+        assertEquals(true to false, repo.settings.first().run { translate to romanizedFill })
     }
 
     /** Full screen remembers the song's details on its own. */
@@ -199,5 +201,18 @@ class SettingsRepositoryTest {
         assertTrue(repo.recordStartupVersion("v1.0.0"))
         assertFalse(repo.recordStartupVersion("V1.0.0"))
         assertTrue(repo.recordStartupVersion("1.1.0"))
+    }
+
+    @Test fun aStarIsAskedForOnceAfterThreeDaysOfUse() = runTest {
+        val settings = SettingsRepository(MemoryStore())
+        val monday = LocalDate.of(2027, 1, 4)
+        repeat(3) { assertFalse(settings.recordDayForStar(monday)) }
+        // Days in between do not matter, only those with the app open.
+        assertFalse(settings.recordDayForStar(monday.plusDays(1)))
+        assertTrue(settings.recordDayForStar(monday.plusDays(31)))
+        // Still due while something stood in the way that day.
+        assertTrue(settings.recordDayForStar(monday.plusDays(31)))
+        settings.set(SettingsKeys.STAR_ASKED, true)
+        assertFalse(settings.recordDayForStar(monday.plusDays(32)))
     }
 }

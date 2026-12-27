@@ -35,5 +35,8 @@ internal fun Context.overlayAccessPage() = Intent(Settings.ACTION_MANAGE_OVERLAY
 /** The system's page where a screen saver is chosen. */
 fun Context.openScreenSaver() = openFirst(Intent(Settings.ACTION_DREAM_SETTINGS), Intent(Settings.ACTION_DISPLAY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 
+/** The system's page about Lyri's own notifications. */
+fun Context.openOwnNotifications() = openFirst(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName), Intent(Settings.ACTION_SETTINGS))
+
 /** The system's page about Lyri. */
 fun Context.openAppInfo() = openFirst(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri), Intent(Settings.ACTION_SETTINGS))

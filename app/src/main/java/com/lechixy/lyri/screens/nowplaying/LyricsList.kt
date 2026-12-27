@@ -1,6 +1,20 @@
 package com.lechixy.lyri.screens.nowplaying
 
 import androidx.compose.ui.unit.em
+import kotlinx.coroutines.flow.collectLatest
+import com.lechixy.lyri.data.romanize.timed
+import com.lechixy.lyri.data.romanize.Romanized
+import com.lechixy.lyri.data.lyrics.WordAccents
+import com.lechixy.lyri.data.lyrics.LyricLine
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.runtime.key
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
 import androidx.compose.ui.text.style.TextAlign
 import android.text.TextDirectionHeuristics
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,6 +148,9 @@ private val ScrollSpring = spring(stiffness = 170f, dampingRatio = 23f / (2f * s
 /** How much larger than usual the user wants the lyrics; see [com.lechixy.lyri.data.settings.LyricTextSize]. */
 internal val LocalLyricScale = staticCompositionLocalOf { 1f }
 
+/** Whether a romanization fills with the words as they are sung. */
+internal val LocalRomanizedFill = staticCompositionLocalOf { true }
+
 /** The site's lyric type: heavy, slightly tight, 1.25 line height; backing vocals smaller under the lead. */
 @Composable
 fun leadType(): SungType {
@@ -175,12 +192,13 @@ private class ListScene(
     /** Moves the song to a line; null where the player does not allow it. */
     val onLine: ((index: Int) -> Unit)?,
     /** How lines in other scripts are read, by their text. */
-    val romanized: Map<String, String> = emptyMap(),
+    val romanized: Map<String, Romanized> = emptyMap(),
     val translated: Map<String, String> = emptyMap(),
     /** Whether two singers share the song, so that lines leave room at the other's side. */
     val duet: Boolean = false,
     /** Null where no lines can be picked. */
     val picks: LinePicks? = null,
+    val romanizedFill: Boolean = false,
 )
 
 /** The share of the width that a line may take in a duet. */
@@ -202,7 +220,7 @@ fun LyricsList(
     contentWidth: Dp = Dp.Unspecified,
     /** Moves the song to a time of the lyrics; with it a tap on a line plays the song from there. */
     onSeek: ((Long) -> Unit)? = null,
-    romanized: Map<String, String> = emptyMap(),
+    romanized: Map<String, Romanized> = emptyMap(),
     translated: Map<String, String> = emptyMap(),
     /** With it a long press on a line starts picking lines. */
     picks: LinePicks? = null,
@@ -239,7 +257,7 @@ fun LyricsList(
             seek(rows[index].startMs)
         }
     }
-    val scene = ListScene(themes, palettes, sungColors(accent), leadType(), symbols, director, positionProvider, motionAllowed, particles, onLine, romanized, translated, remember(rows) { rows.isDuet() }, picks)
+    val scene = ListScene(themes, palettes, sungColors(accent), leadType(), symbols, director, positionProvider, motionAllowed, particles, onLine, romanized, translated, remember(rows) { rows.isDuet() }, picks, LocalRomanizedFill.current)
     // How many scrolls of our own are running; any other scroll is the user's.
     var ownScrolls by remember { mutableIntStateOf(0) }
 
@@ -314,9 +332,17 @@ fun LyricsList(
     // So does a romanization or a translation that comes after the lyrics, which makes the lines above taller.
     val currentNotes by rememberUpdatedState(romanized to translated)
     LaunchedEffect(rows) {
-        snapshotFlow { currentNotes }.drop(1).collect {
-            withFrameNanos {}
-            if (following) launch { align(focus, immediate = true) }
+        snapshotFlow { currentNotes }.drop(1).collectLatest {
+            val began = withFrameNanos { it }
+            if (!motionAllowed) {
+                if (following) align(focus, immediate = true)
+                return@collectLatest
+            }
+            // The lines above grow for a while, and the current one stays where it is meanwhile.
+            while (withFrameNanos { it } - began < NOTES_SETTLE_MS * 1_000_000L) {
+                if (following && !listState.isScrollInProgress) listState.distanceToThird(focus)?.let { listState.dispatchRawDelta(it * 0.5f) }
+            }
+            if (following) align(focus, immediate = false)
         }
     }
     LaunchedEffect(lagging) {
@@ -412,7 +438,7 @@ fun LyricsList(
                     }
                 when (row) {
                     is LyricRow.Line -> LyricLineRow(
-                        row, index, isActive, rows.getOrNull(index + 1)?.startMs, scene, replaying, preview != null, rowModifier,
+                        row, index, isActive, rows.getOrNull(index + 1)?.startMs, scene, replaying, preview != null, rowModifier, distance,
                     ) { layer, effect -> preview = Preview(index, layer, effect, SystemClock.uptimeMillis()) }
                     is LyricRow.Gap -> GapDots(row, isActive, positionProvider, accent, motionAllowed, rowModifier, with(LocalDensity.current) { (scene.type.sizePx * 0.33f).toDp() })
                 }
@@ -487,6 +513,8 @@ private fun LyricLineRow(
     preview: Preview?,
     previewing: Boolean,
     modifier: Modifier,
+    /** How many lines it is away from the current one. */
+    distance: Int = 0,
     onEffect: (layer: Int, effect: Int) -> Unit,
 ) {
     val rest = remember(row) { RowRest() }
@@ -527,6 +555,15 @@ private fun LyricLineRow(
         )
     }
 
+    /** A frame of what stands under a voice, which only fills and does nothing else. The voice above it is drawn first. */
+    fun noteFrame(colors: SungColors): SungFrame {
+        if (isActive) return SungFrame(colors, active = true, positionMs = scene.position(), motion = false)
+        val since = SystemClock.uptimeMillis() - rest.endedMs
+        val settling = scene.motion && rest.endedMs >= 0 && since < COLOR_TRANSITION_MS
+        if (settling) scene.position() // read so the next frame draws again
+        return SungFrame(colors, base = if (settling) lerp(colors.sung, colors.resting, EaseOut.transform(since / COLOR_TRANSITION_MS)) else colors.resting, motion = false)
+    }
+
     // On the line being sung a themed word replays its effect; any other tap plays the song from the tapped line.
     val picks = scene.picks
     fun tap(layer: Int): ((Int) -> Unit)? = if (picks?.open == true) ({ picks.toggle(index) }) else scene.onLine?.let { play ->
@@ -545,8 +582,8 @@ private fun LyricLineRow(
     Column(modifier, horizontalAlignment = if (row.line.second) Alignment.End else Alignment.Start) {
         row.lead?.let { layer ->
             Voice(layer, scene, leadType, { frame(0) }, width, onTap = tap(0), hold) { onEffect(0, it) }
-            UnderLine(layer.line.text, scene.romanized, leadType, width)
-            UnderLine(layer.line.text, scene.translated, leadType, width)
+            Reading(layer.line, scene, leadType, width, distance, ::noteFrame)
+            UnderLine(layer.line.text, scene.translated[layer.line.text], leadType, width, scene.motion, distance)
         }
         row.backing?.let { layer ->
             val type = remember(leadType) { leadType.backing() }
@@ -559,24 +596,81 @@ private fun LyricLineRow(
                 },
                 tap(1), hold,
             ) { onEffect(1, it) }
-            UnderLine(layer.line.text, scene.romanized, type, width)
-            UnderLine(layer.line.text, scene.translated, type, width)
+            Reading(layer.line, scene, type, width, distance, ::noteFrame)
+            UnderLine(layer.line.text, scene.translated[layer.line.text], type, width, scene.motion, distance)
         }
     }
 }
 
-/** How [text] is read, small under it and at the same side; nothing for a text that needs none. */
+private const val NOTE_MS = 420
+/** Notes come one line after another, from the current one outwards. */
+private const val NOTE_STAGGER_MS = 45
+private const val NOTES_STAGGERED = 6
+/** How long it takes until the last note is there. */
+private const val NOTES_SETTLE_MS = NOTE_MS + NOTE_STAGGER_MS * NOTES_STAGGERED + 80
+/** The size and the strength of a note next to its line. */
+private const val NOTE_SIZE = 0.54f
+private const val NOTE_ALPHA = 0.62f
+private const val NOTE_UNSUNG_ALPHA = 0.42f
+
+/**
+ * Makes room for a [note] under its line [text] and lets it in, or out again. One that is there when the line is first
+ * shown is simply there, unless it is [arriving].
+ */
 @Composable
-internal fun UnderLine(text: String, notes: Map<String, String>, type: SungType, modifier: Modifier = Modifier) {
-    val note = notes[text] ?: return
-    val rightToLeft = remember(text) { TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length) }
-    val size = with(LocalDensity.current) { (type.sizePx * 0.54f).toSp() }
+internal fun <T : Any> NoteRoom(text: String, note: T?, motion: Boolean, modifier: Modifier = Modifier, distance: Int = 0, arriving: Boolean = false, content: @Composable (T) -> Unit) = key(text) {
+    val state = remember { MutableTransitionState(note != null && !arriving) }
+    state.targetState = note != null
+    // What goes away is shown until it is gone.
+    var last by remember { mutableStateOf(note) }
+    if (note != null && note != last) last = note
+    val wait = min(distance, NOTES_STAGGERED) * NOTE_STAGGER_MS
+    AnimatedVisibility(
+        state, modifier,
+        enter = if (!motion) EnterTransition.None else expandVertically(tween(NOTE_MS, wait, FastOutSlowInEasing), Alignment.Top) +
+            fadeIn(tween(NOTE_MS, wait)) + slideInVertically(tween(NOTE_MS, wait, FastOutSlowInEasing)) { -it / 3 },
+        exit = if (!motion) ExitTransition.None else shrinkVertically(tween(260, easing = FastOutSlowInEasing), Alignment.Top) + fadeOut(tween(180)),
+        label = "note",
+    ) { last?.let { content(it) } }
+}
+
+/** A [note] about [text], small under it and at the same side; nothing for a text that has none. */
+@Composable
+internal fun UnderLine(text: String, note: String?, type: SungType, modifier: Modifier = Modifier, motion: Boolean = false, distance: Int = 0, arriving: Boolean = false) =
+    NoteRoom(text, note, motion, modifier, distance, arriving) { NoteText(text, it, type) }
+
+@Composable
+private fun NoteText(text: String, note: String, type: SungType) {
+    val size = with(LocalDensity.current) { (type.sizePx * NOTE_SIZE).toSp() }
     Text(
-        note, modifier.padding(top = with(LocalDensity.current) { (type.sizePx * 0.06f).toDp() }),
-        color = LocalContentColor.current.copy(alpha = 0.62f), textAlign = if (type.atEnd != rightToLeft) TextAlign.Right else TextAlign.Left,
+        note, Modifier.fillMaxWidth().padding(top = noteGap(type)),
+        color = LocalContentColor.current.copy(alpha = NOTE_ALPHA), textAlign = if (noteAtEnd(text, type)) TextAlign.Right else TextAlign.Left,
         style = lyricTextStyle(size, 560).copy(letterSpacing = 0.em, lineHeight = 1.25.em),
     )
 }
+
+@Composable
+private fun noteGap(type: SungType) = with(LocalDensity.current) { (type.sizePx * 0.06f).toDp() }
+
+/** Whether a note about [text] stands at the right, as that text does. */
+@Composable
+private fun noteAtEnd(text: String, type: SungType) = type.atEnd != remember(text) { TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text, 0, text.length) }
+
+/** How [line] is read. It fills with the words of the line when the user wants that. */
+@Composable
+private fun Reading(line: LyricLine, scene: ListScene, type: SungType, modifier: Modifier, distance: Int, frame: (SungColors) -> SungFrame) =
+    NoteRoom(line.text, scene.romanized[line.text], scene.motion, modifier, distance) { reading ->
+        if (!scene.romanizedFill) return@NoteRoom NoteText(line.text, reading.text, type)
+        val atEnd = noteAtEnd(line.text, type)
+        val small = remember(type, atEnd) { type.copy(sizePx = type.sizePx * NOTE_SIZE, weight = 560, spacing = 0f, lineHeight = 1.25f, atEnd = atEnd) }
+        val model = remember(line, reading) { SungModel(LyricLine(reading.text, line.startMs, line.endMs, reading.timed(line.words)), accents = NoAccents) }
+        val content = LocalContentColor.current
+        val colors = remember(content, scene.colors) { SungColors(scene.colors.sung, content.copy(alpha = NOTE_UNSUNG_ALPHA), content.copy(alpha = NOTE_ALPHA), scene.colors.accent) }
+        SungText(model, small, emptyList(), null, { frame(colors) }, Modifier.fillMaxWidth().padding(top = noteGap(type)))
+    }
+
+/** No word is held in a note, which would move its letters. */
+private val NoAccents = WordAccents(Double.POSITIVE_INFINITY, null)
 
 @Composable
 private fun Voice(layer: VocalLayer, scene: ListScene, type: SungType, frame: () -> SungFrame, modifier: Modifier = Modifier, onTap: ((Int) -> Unit)?, onHold: (() -> Unit)?, onEffect: (Int) -> Unit) {

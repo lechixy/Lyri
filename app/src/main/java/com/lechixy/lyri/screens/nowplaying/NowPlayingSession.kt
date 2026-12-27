@@ -29,6 +29,8 @@ import com.lechixy.lyri.data.playback.isSameTrack
 import com.lechixy.lyri.data.playback.track
 import com.lechixy.lyri.data.romanize.NoRomanization
 import com.lechixy.lyri.data.romanize.RomanizationSource
+import com.lechixy.lyri.data.romanize.Romanized
+import com.lechixy.lyri.data.translate.LanguageDownload
 import com.lechixy.lyri.data.translate.NoTranslation
 import com.lechixy.lyri.data.translate.TranslationSource
 import com.lechixy.lyri.util.TimeSource
@@ -87,6 +89,12 @@ class NowPlayingSession(
     private val romanizer: RomanizationSource = NoRomanization,
     private val translator: TranslationSource = NoTranslation,
 ) {
+    /** The languages that a translation waits for; null while there are none. */
+    val languageDownload: Flow<LanguageDownload?> = translator.downloading
+
+    /** Lets the languages that wait for Wi-Fi be downloaded over mobile data. */
+    fun downloadOverMobile() = translator.downloadOverMobile()
+
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** The lyrics shown last. The flow stops while another page is open; coming back must not load them again. */
@@ -338,7 +346,7 @@ class NowPlayingSession(
     }
 
     /** What stands under a song's lines: how they are read and what they mean. */
-    private data class Notes(val romanized: Map<String, String> = emptyMap(), val translated: Map<String, String> = emptyMap())
+    private data class Notes(val romanized: Map<String, Romanized> = emptyMap(), val translated: Map<String, String> = emptyMap())
 
     /** The last song's lines and their notes, so that lyrics shown again have them at once. */
     private var noted: Pair<List<String>, Notes> = emptyList<String>() to Notes()

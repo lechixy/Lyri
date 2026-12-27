@@ -20,7 +20,7 @@
     <string name="settings_appearance">Görünüm</string>
     <string name="settings_appearance_summary">Tema, renkler ve sözler</string>
     <string name="settings_thanks">Teşekkürler</string>
-    <string name="settings_thanks_elif">Uygulama ikonu, banner tasarımı ve mısra özelliği fikri için</string>
+    <string name="settings_thanks_elif">Aqua splash rengi, uygulama teması/ikonu, mısra özelliği ve fikirleri için</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_about_summary">Uygulama sürümü, kaynak kodu ve değişiklik günlüğü</string>
     <string name="settings_back">Geri</string>
@@ -33,9 +33,9 @@
     <string name="settings_theme_system">Sistemi takip et</string>
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_dark">Koyu</string>
-    <string name="settings_theme_amoled">AMOLED (tam siyah)</string>
+    <string name="settings_theme_amoled">AMOLED</string>
     <string name="settings_dynamic_color">Dinamik renk</string>
-    <string name="settings_dynamic_color_summary">Duvar kağıdındaki renkleri kullan</string>
+    <string name="settings_dynamic_color_summary">Lyri’nin aqua splash renkleri yerine duvar kağıdındaki renkleri kullan</string>
     <string name="settings_search">Ayarlarda ara</string>
     <string name="settings_access">Bildirim erişimi</string>
     <string name="settings_colour">Renk</string>
@@ -182,9 +182,12 @@
     <string name="widget_summary">Her gün favori satırlarından biri.</string>
     <string name="widget_empty">Sözlerde bir satıra uzun bas ve kalbe dokun. Burada görünür.</string>
     <string name="settings_translate">Sözleri çevir</string>
-    <string name="settings_translate_summary">Sözlerin uygulamanın dilindeki anlamını cihazdaki Google Translate ile gösterir. Her dil Wi-Fi üzerinden yaklaşık 30 MB indirir. Sözler cihazda kalır, ama Google\'ın ML Kit\'i kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
-    <string name="translate_note">Her satırın altında uygulamanın dilindeki anlamını gösterir. Çeviriyi cihazdaki Google Translate yapar: her dil Wi-Fi üzerinden yaklaşık 30 MB indirir ve ML Kit, kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
-    <string name="translate_in_list">Çeviri tünelde değil, liste görünümünde çıkar.</string>
+    <string name="settings_translate_summary">Sözlerin senin dilindeki anlamını cihazdaki Google Translate ile gösterir. Her dil Wi-Fi üzerinden yaklaşık 30 MB indirir. Sözler cihazda kalır, ama Google\'ın ML Kit\'i kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
+    <string name="translate_note">Her satırın anlamını gösterir; dili Ayarlar\'dan seçersin. Çeviriyi cihazdaki Google Translate yapar: her dil Wi-Fi üzerinden yaklaşık 30 MB indirir ve ML Kit, kullanımıyla ilgili teknik verileri Google\'a gönderir.</string>
+    <string name="translate_downloading">Çeviri için indiriliyor: %1$s</string>
+    <string name="translate_waiting">İndirmek için Wi-Fi bekleniyor: %1$s</string>
+    <string name="translate_offline">İndirmek için bağlantı bekleniyor: %1$s</string>
+    <string name="translate_over_mobile">Mobil veriyle indir (yaklaşık %1$d MB)</string>
     <string name="lyrics_translation">Çeviri</string>
     <string name="studio">Satırları zamanla</string>
     <string name="studio_tap">Bu satır başlıyor</string>
@@ -440,11 +443,7 @@
     <string name="welcome_look_title">Sözler nasıl görünsün?</string>
     <string name="welcome_look_body">Hoşuna gideni seç. Şimdi Çalıyor\'un üstünden her an değiştirebilirsin.</string>
     <string name="welcome_look_list">Liste</string>
-    <string name="welcome_look_list_body">Satırlar aşağı akar; sakin ve rahat okunur</string>
-    <string name="welcome_look_tunnel">Tünel</string>
-    <string name="welcome_look_tunnel_body">Kelimeler yıldızların arasından sana doğru uçar</string>
-    <string name="welcome_floating_title">Sözler yanında gelsin</string>
-    <string name="welcome_floating_body">Başka bir uygulamadayken küçük bir kart söylemeye devam edebilir. Tamamen sana kalmış.</string>
+    <string name="welcome_look_list_body">Sakin, rahat okunur</string>
     <string name="welcome_floating_switch">Yüzen sözler</string>
     <string name="welcome_floating_ask">Android, diğer uygulamaların üzerinde göstermek için iznini soracak</string>
     <string name="welcome_floating_ready">İzin zaten var, açman yeterli</string>
@@ -455,7 +454,6 @@
     <string name="welcome_almost_body">Şimdiden gezinebilirsin. Sözleri görmek için bildirim erişimi hâlâ gerekli.</string>
     <string name="welcome_sum_access_on">Lyri çalan şarkıyı görebiliyor</string>
     <string name="welcome_sum_access_off">Bildirim erişimi kapalı. Dönmek için dokun</string>
-    <string name="welcome_sum_look">Sözlerin görünümü: %1$s</string>
     <string name="welcome_sum_floating_on">Yüzen sözler açık</string>
     <string name="welcome_sum_floating_off">Yüzen sözler kapalı, Ayarlar\'dan açabilirsin</string>
     <string name="welcome_begin">Başlayalım</string>
@@ -481,6 +479,8 @@
     <string name="provider_lrclib_summary">En geniş açık arşiv</string>
     <string name="settings_romanized">Romanize sözler</string>
     <string name="settings_romanized_summary">Başka alfabelerdeki sözlerin okunuşunu her satırın altında Latin harfleriyle gösterir.</string>
+    <string name="settings_romanized_fill">Kelimeleri takip et</string>
+    <string name="settings_romanized_fill_summary">Okunuş da sözler gibi söylenen kelimeyle birlikte aydınlanır.</string>
     <string name="script_japanese">Japonca</string>
     <string name="script_chinese">Çince</string>
     <string name="script_korean">Korece</string>
@@ -512,9 +512,6 @@
     <string name="settings_backup_export_failed">Ayar yedeği kaydedilemedi</string>
     <string name="settings_backup_unsupported_version">Bu yedeğin sürümü desteklenmiyor</string>
     <string name="settings_backup_restore_choice_failed">Seçimin kaydedilemedi, tekrar dene</string>
-    <string name="welcome_backup_title">Daha önce tanıştık mı?</string>
-    <string name="welcome_backup_body">Bir Lyri yedeğin varsa ayarlarını ve kütüphaneni geri getir. Yoksa devam et.</string>
-    <string name="welcome_backup_found_body">Geçen seferden bir yedek buldum. Ayarların ve kütüphanen bıraktığın gibi geri gelebilir.</string>
     <!-- Pairs: the first title goes with the first note. -->
     <string-array name="instrumental_titles">
         <item>Bu şarkı sözsüz anlatıyor</item>
@@ -528,4 +525,46 @@
         <item>Mırıldanarak eşlik etmek serbest.</item>
         <item>Sahne enstrümanların.</item>
     </string-array>
+    <string name="reminder_channel">Çalan şarkının sözleri</string>
+    <string name="download_channel">Dil indirmeleri</string>
+    <string name="reminder_title">%1$s · Sözleri hazır</string>
+    <string name="reminder_favorite">%1$s · Sevdiğin satır</string>
+    <string name="reminder_float">Küçük pencerede aç</string>
+    <string name="reminder_mute">Bugün gösterme</string>
+    <string name="settings_group_notifications">Bildirimler</string>
+    <string name="settings_reminder">Sözleri hatırlat</string>
+    <string name="settings_reminder_summary">Başka uygulamada çalan şarkıdan bir satırla sessiz bir bildirim gelir. Kendiliğinden kaybolur, üst üste kaydırıp atarsan seyrekleşir.</string>
+    <string name="reminder_moments">Özel anlarda</string>
+    <string name="reminder_session">Her oturumda</string>
+    <string name="reminder_daily">Günde bir</string>
+    <string name="settings_notifications_allow">Bildirimlere izin ver</string>
+    <string name="settings_notifications_allow_summary">Android şu an Lyri\'nin bildirim göndermesine izin vermiyor.</string>
+    <string name="welcome_sum_notify_on">Lyri haber verebiliyor</string>
+    <string name="welcome_sum_notify_off">Lyri\'nin haber vermesi kapalı. Dönmek için dokun</string>
+    <string name="welcome_backup_have">Lyri yedeğim var</string>
+    <string name="welcome_backup_restore">Son yedeğimi geri getir</string>
+    <string name="welcome_look_words">Tünel, kelime kelime</string>
+    <string name="welcome_look_words_body">Kelimeler sana doğru uçar</string>
+    <string name="welcome_look_lines">Tünel, mısra mısra</string>
+    <string name="welcome_look_lines_body">Mısra ortada tamamlanır</string>
+    <string name="welcome_elsewhere_title">Sözler yanında gelsin</string>
+    <string name="welcome_elsewhere_body">Başka bir uygulamadayken de. İkisi de sana kalmış.</string>
+    <string name="welcome_notify_switch">Bildirimler</string>
+    <string name="welcome_notify_ask">Haber vereyim mi? Başlayan şarkından bir satır ve inen diller. Sessizce.</string>
+    <string name="welcome_notify_on">Açık. Sessiz ve kısa olacağım</string>
+    <string name="settings_translate_to">Çeviri dili</string>
+    <string name="settings_translate_to_app">Uygulamanın dili</string>
+    <string name="settings_languages">İndirilen diller</string>
+    <string name="settings_languages_summary">Çeviri için cihazda olanları gör, gerekmeyeni sil.</string>
+    <string name="languages_none">Henüz indirilen dil yok.</string>
+    <string name="languages_note">Sildiğin dil, bir şarkı gerektirirse yeniden iner.</string>
+    <string name="languages_size">Yaklaşık %1$d MB</string>
+    <string name="languages_delete">%1$s dilini sil</string>
+    <string name="card_translation">Çeviri</string>
+    <string name="star_card_title">Lyri’yi beğendin mi?</string>
+    <string name="star_card_text">GitHub’da bir yıldız bırak, bana çok destek olur.</string>
+    <string name="star_give">Yıldız ver</string>
+    <string name="star_dialog_title">Lyri hoşuna gitti mi?</string>
+    <string name="star_dialog_text">Ücretsiz ve açık kaynak. Beğendiysen GitHub’da bir yıldız bırakman yeter.</string>
+    <string name="star_close">Kapat</string>
 </resources>

@@ -99,6 +99,7 @@ class NowPlayingContentTest {
     private var settings by mutableStateOf(LyriSettings(tunnel = false))
     /** Null: the page draws its own backdrop. */
     private var chrome: LyriChrome? = null
+    private var download by mutableStateOf<com.lechixy.lyri.data.translate.LanguageDownload?>(null)
     private var commands = 0
     private val liked = ArrayList<FavoriteLine>()
 
@@ -109,7 +110,7 @@ class NowPlayingContentTest {
             val metrics = context.resources.displayMetrics
             val density = minOf(metrics.widthPixels / widthDp.toFloat(), metrics.heightPixels / heightDp.toFloat())
             CompositionLocalProvider(LocalDensity provides Density(density, 1f)) {
-                CompositionLocalProvider(LocalLyriChrome provides chrome) { LyriTheme(darkTheme = true) {
+                CompositionLocalProvider(LocalLyriChrome provides chrome, LocalLanguageDownload provides download) { LyriTheme(darkTheme = true) {
                     Box(Modifier.requiredSize(widthDp.dp, heightDp.dp).testTag("page")) {
                         Box(Modifier.fillMaxSize()) { NowPlayingContent(state, settings, LyricsActions(onCommand = { commands++ }, onFavorite = { liked += it })) {} }
                     }
@@ -185,10 +186,44 @@ class NowPlayingContentTest {
         for (meaning in meanings.values) compose.onNodeWithText(meaning, substring = true, useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Google Translate", useUnmergedTree = true).assertExists()
         capture("translated-list")
+        // The tunnel says it under the flying words.
+        settings = settings.copy(tunnel = true)
+        state = NowPlayingUiState.Playing(playing.copy(positionMs = 1_900), lyrics().copy(translated = meanings))
+        run(1_600)
+        compose.onNodeWithText(meanings.getValue(lines[0].text), useUnmergedTree = true).assertExists()
+        capture("translated-tunnel")
+        settings = settings.copy(tunnel = false)
         state = NowPlayingUiState.Playing(playing, LyricsUiState.Plain(lines.joinToString("\n") { it.text }, translated = meanings))
         run(1_200)
         compose.onNodeWithText(meanings.values.first(), useUnmergedTree = true).assertExists()
         capture("translated-plain")
+    }
+
+    /** A song in two languages: how the Japanese lines are read, filling with the words, and what every line means; pictures of the notes on their way in. */
+    @Test fun aSongInTwoLanguages() {
+        fun line(index: Int, vararg words: String) = LyricLine(words.joinToString(""), index * 3_000L, index * 3_000L + 2_900, words.mapIndexed { word, text -> LyricWord(text, index * 3_000L + word * 2_900L / words.size, index * 3_000L + (word + 1) * 2_900L / words.size) })
+        val mixed = listOf(line(0, "I ", "will ", "stay ", "tonight"), line(1, "君", "の", "そば", "に", "いる", "よ"), line(2, "世界中", "の", "誰", "より", "も"), line(3, "夜", "に ", "Dance ", "with ", "me"), line(4, "Never ", "let ", "me ", "go"))
+        val transforms = HashMap<String, android.icu.text.Transliterator>()
+        val romanizer = com.lechixy.lyri.data.romanize.Romanizer({ id, text -> transforms.getOrPut(id) { android.icu.text.Transliterator.getInstance(id) }.transliterate(text) }, com.lechixy.lyri.data.romanize.JapaneseReader()::words)
+        val read = mixed.mapNotNull { line -> romanizer.line(line.text, com.lechixy.lyri.data.romanize.WritingSystem.Japanese)?.let { line.text to it } }.toMap()
+        val meanings = mixed.map { it.text }.zip(listOf("Bu gece kalacağım", "Senin yanındayım", "Dünyadaki herkesten çok", "Gece benimle dans et", "Beni hiç bırakma")).toMap()
+        val shown = LyricsUiState.Timed(mixed.map { emphasis.layered(LyricRow.Line(it, it.endMs)) })
+        val playing = song("Yoru", "Lyri", cover(0xFF3A1A6F.toInt(), 0xFFFF7A9C.toInt()), 4_400).copy(speed = 0f)
+        settings = LyriSettings(tunnel = false, translate = true, edgeLight = EdgeLight.Off)
+        state = NowPlayingUiState.Playing(playing, shown.copy(romanized = read))
+        download = com.lechixy.lyri.data.translate.LanguageDownload(setOf("ja"), waiting = false)
+        show(411, 891)
+        run(1_200)
+        capture("mixed-download")
+        download = null
+        state = NowPlayingUiState.Playing(playing, shown.copy(romanized = read, translated = meanings))
+        for (step in 1..4) {
+            run(130)
+            capture("mixed-in-$step")
+        }
+        run(1_500)
+        for (text in meanings.values + read.values.map { it.text }) compose.onNodeWithText(text, substring = true, useUnmergedTree = true).assertExists()
+        capture("mixed-there")
     }
 
     /** The pictures stay on the device. */

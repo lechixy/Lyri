@@ -1,5 +1,6 @@
 package com.lechixy.lyri.data.romanize
 
+import com.lechixy.lyri.data.lyrics.LyricWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,7 +42,7 @@ class RomanizeTest {
     /** Some sheets hold the radicals that look the same as the kanji: U+2F47 for 日. */
     @Test fun lookAlikesOfKanjiRead() {
         val romanizer = Romanizer({ _, text -> text }, reader::words)
-        assertEquals("futari dake no sora", romanizer.line("\u2F06\u2F08だけの空", WritingSystem.Japanese))
+        assertEquals("futari dake no sora", romanizer.line("\u2F06\u2F08だけの空", WritingSystem.Japanese)?.text)
         assertEquals(WritingSystem.Chinese, writingSystemOf(listOf("\u2F47")))
     }
 
@@ -55,6 +56,31 @@ class RomanizeTest {
         assertFalse(hasForeignLetters("Şarkı söyle, oh-oh 123 ー"))
         val romanizer = Romanizer({ _, text -> text }, reader::words)
         assertNull(romanizer.line("I love you", WritingSystem.Japanese))
-        assertEquals("Privet", romanizer.line("Привет", WritingSystem.Cyrillic))
+        assertEquals("Privet", romanizer.line("Привет", WritingSystem.Cyrillic)?.text)
+    }
+
+    private fun words(vararg texts: String) = texts.mapIndexed { index, text -> LyricWord(text, index * 1_000L, index * 1_000L + 900) }
+
+    /** A reading is sung when the letters it stands for are, however long either is. */
+    @Test fun readingsFollowTheWords() {
+        val romanizer = Romanizer({ _, text -> text }, reader::words)
+        val reading = romanizer.line("君のそばに Dance now", WritingSystem.Japanese)!!
+        assertEquals("kimi no soba ni Dance now", reading.text)
+        val timed = reading.timed(words("君", "の", "そ", "ば", "に ", "Dance ", "now"))!!
+        assertEquals(reading.text, timed.joinToString("") { it.text })
+        assertEquals(
+            listOf(Triple("kimi ", 0L, 900L), Triple("no ", 1_000L, 1_900L), Triple("soba ", 2_000L, 3_900L), Triple("ni ", 4_000L, 4_900L), Triple("Dance ", 5_000L, 5_900L), Triple("now", 6_000L, 6_900L)),
+            timed.map { Triple(it.text, it.startMs, it.endMs) },
+        )
+    }
+
+    @Test fun readingsOfOtherScriptsFollowTheirWords() {
+        val romanizer = Romanizer({ _, text -> text }, reader::words)
+        val timed = romanizer.line("Люблю тебя", WritingSystem.Cyrillic)!!.timed(words("Люб", "лю ", "тебя"))!!
+        assertEquals(listOf(Triple("Lyublyu ", 0L, 1_900L), Triple("tebya", 2_000L, 2_900L)), timed.map { Triple(it.text, it.startMs, it.endMs) })
+        // Without any marks the letters share the time, and without words there is none.
+        assertEquals(listOf(0L to 900L, 1_000L to 1_900L), Romanized("ab cd").timed(words("x", "y"))!!.map { it.startMs to it.endMs })
+        assertNull(Romanized("ab").timed(null))
+        assertNull(Romanized("ab").timed(words(" ")))
     }
 }

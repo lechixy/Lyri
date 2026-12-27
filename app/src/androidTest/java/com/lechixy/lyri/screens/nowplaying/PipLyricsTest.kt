@@ -62,4 +62,26 @@ class PipLyricsTest {
         compose.onNodeWithText("Title").assertIsDisplayed()
         compose.onNodeWithText("Artist").assertIsDisplayed()
     }
+
+    /** A translation takes the place of the next line, also in the smallest window. */
+    @Test fun aMeaningStandsUnderItsLine() {
+        compose.mainClock.autoAdvance = false
+        val meaning = "Uzun bir satırın iki satıra sığabilecek kadar uzun olan anlamı burada"
+        compose.setContent {
+            LyriTheme {
+                CompositionLocalProvider(LocalContentColor provides Color.White) {
+                    Box(Modifier.requiredSize(240.dp, 135.dp).background(Color.Black).padding(16.dp)) {
+                        MiniLyrics(at(2_500, LyricsUiState.Timed(rows, translated = mapOf(long to meaning))), true, true, Color.Magenta, Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        Thread.sleep(300) // until the screen shows it
+        shoot("mini-translated")
+        val line = compose.onNodeWithText(long).fetchSemanticsNode().boundsInRoot
+        val under = compose.onNodeWithText(meaning).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("$line $under", line.bottom <= under.top + 1)
+        compose.onNodeWithText("Last").assertDoesNotExist()
+    }
 }

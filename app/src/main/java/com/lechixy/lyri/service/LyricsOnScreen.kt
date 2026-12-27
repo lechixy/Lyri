@@ -13,4 +13,11 @@ class LyricsOnScreen @Inject constructor() {
     /** The screen saver comes over the app, which then leaves the screen after it has started. */
     val stage = MutableStateFlow(false)
     val any: Flow<Boolean> = combine(value, stage) { app, stage -> app || stage }
+
+    /** Whether any page of the app is open. */
+    val app = MutableStateFlow(false)
+    /** Whether the floating lyrics are on, which come by themselves with a song. */
+    val floating = MutableStateFlow(false)
+    /** Whether the user has the lyrics at hand, so that nobody needs to offer them. */
+    val reading: Flow<Boolean> = combine(any, app, floating) { shown, app, floating -> shown || app || floating }
 }

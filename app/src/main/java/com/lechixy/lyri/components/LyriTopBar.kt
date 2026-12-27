@@ -59,7 +59,7 @@ import com.lechixy.lyri.screens.nowplaying.AlbumColors
 import com.lechixy.lyri.screens.nowplaying.animatedAlbum
 
 /** Height of [LyriTopBar] below the status bar; screens under it pad their content by this. */
-val TopBarHeight = 64.dp
+val TopBarHeight = 56.dp
 
 /** Insets for content drawn under the overlaid [LyriTopBar]. */
 fun Modifier.belowTopBar(): Modifier = safeDrawingPadding().padding(top = TopBarHeight)

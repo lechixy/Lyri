@@ -152,7 +152,7 @@ internal fun NowPlayingContent(state: NowPlayingUiState, settings: LyriSettings,
         when (current) {
             NowPlayingUiState.NoPermission -> PermissionState()
             NowPlayingUiState.Idle -> MessageState(stringResource(R.string.now_playing_idle))
-            is NowPlayingUiState.Playing -> CompositionLocalProvider(LocalLyricScale provides settings.textSize.scale) { PlayingContent(current, settings, actions, onRetry) }
+            is NowPlayingUiState.Playing -> CompositionLocalProvider(LocalLyricScale provides settings.textSize.scale, LocalRomanizedFill provides settings.romanizedFill) { PlayingContent(current, settings, actions, onRetry) }
         }
     }
 }
@@ -293,7 +293,7 @@ private fun PlayingContent(state: NowPlayingUiState.Playing, settings: LyriSetti
                 },
                 lyrics = {
                     Box(Modifier.fillMaxSize()) {
-                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, album, { lines -> take = Take(lines.first().startMs, lines.last().endMs) }, { lines, themes, song -> card = LyricCardContent(lines, themes, song.title, song.artist, cover?.album ?: DefaultAlbumColors, cover?.image) }, Modifier.fillMaxSize())
+                        LyricsStage(state, frameTime, settings, actions, tunnel, motion, accent, sky, onRetry, listWidth, album, { lines -> take = Take(lines.first().startMs, lines.last().endMs) }, { lines, themes, song -> card = LyricCardContent(lines, themes, song.title, song.artist, cover?.album ?: DefaultAlbumColors, cover?.image, (state.lyrics as? LyricsUiState.Timed)?.translated.orEmpty()) }, Modifier.fillMaxSize())
                         // In the middle of the words: a list may be narrower than its place.
                         Box(if (tunnel) Modifier.matchParentSize() else Modifier.width(listWidth).fillMaxHeight(), contentAlignment = Alignment.Center) {
                             PlaybackSign(nowPlaying, album, motion)

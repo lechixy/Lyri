@@ -1,5 +1,6 @@
 package com.lechixy.lyri.data.settings
 
+import java.time.LocalDate
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -57,7 +58,7 @@ enum class SongIntro { Automatic, Details, Card, Off }
 data class LyriSettings(
     val allowedPackages: Set<String>? = null,
     val themeMode: ThemeMode = ThemeMode.System,
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val onboardingDone: Boolean = false,
     /** Symbols and motion around highlighted lyric words; colours stay either way. */
     val particles: Boolean = true,
@@ -73,6 +74,8 @@ data class LyriSettings(
     val songMood: Boolean = true,
     /** Whether each line shows what it means in the app's language. */
     val translate: Boolean = false,
+    /** Whether a romanization fills with the words as they are sung. */
+    val romanizedFill: Boolean = true,
     /** Whether themed words are felt as they are sung. */
     val wordHaptics: Boolean = false,
     /** Whether the cover, title and progress show beside the lyrics. */
@@ -109,7 +112,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         LyriSettings(
             allowedPackages = preferences[SettingsKeys.ALLOWED_PACKAGES.key]?.takeIf { it.isNotEmpty() },
             themeMode = preferences[SettingsKeys.THEME_MODE.key]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.System,
-            dynamicColor = preferences[SettingsKeys.DYNAMIC_COLOR.key] ?: true,
+            dynamicColor = preferences[SettingsKeys.DYNAMIC_COLOR.key] ?: false,
             onboardingDone = preferences[SettingsKeys.ONBOARDING_DONE.key] ?: false,
             particles = preferences[SettingsKeys.PARTICLES.key] ?: true,
             tunnel = preferences[SettingsKeys.TUNNEL.key],
@@ -119,6 +122,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             starSync = preferences[SettingsKeys.STAR_SYNC.key] ?: true,
             songMood = preferences[SettingsKeys.SONG_MOOD.key] ?: true,
             translate = preferences[SettingsKeys.TRANSLATE.key] ?: false,
+            romanizedFill = preferences[SettingsKeys.ROMANIZE_FILL.key] ?: true,
             wordHaptics = preferences[SettingsKeys.WORD_HAPTICS.key] ?: false,
             songInfo = preferences[SettingsKeys.SONG_INFO.key] ?: true,
             fullscreenInfo = preferences[SettingsKeys.FULLSCREEN_INFO.key] ?: false,
@@ -156,6 +160,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             put(SettingsKeys.STAR_SYNC) { it.starSync }
             put(SettingsKeys.SONG_MOOD) { it.songMood }
             put(SettingsKeys.TRANSLATE) { it.translate }
+            put(SettingsKeys.ROMANIZE_FILL) { it.romanizedFill }
             put(SettingsKeys.WORD_HAPTICS) { it.wordHaptics }
             put(SettingsKeys.SONG_INFO) { it.songInfo }
             put(SettingsKeys.FULLSCREEN_INFO) { it.fullscreenInfo }
@@ -193,8 +198,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }.distinctUntilChanged()
 
     /** The language, such as "tr", that lyrics are translated into; null while that is off. */
-    val translationLanguage: Flow<String?> = combine(get(SettingsKeys.TRANSLATE), get(SettingsKeys.APP_LANGUAGE)) { on, language ->
-        if (!on) null else if (language == LanguageUtils.SYSTEM) Locale.getDefault().language else language.substringBefore('-')
+    val translationLanguage: Flow<String?> = combine(get(SettingsKeys.TRANSLATE), get(SettingsKeys.TRANSLATE_TO), get(SettingsKeys.APP_LANGUAGE)) { on, chosen, language ->
+        if (!on) null else if (chosen.isNotEmpty()) chosen else if (language == LanguageUtils.SYSTEM) Locale.getDefault().language else language.substringBefore('-')
     }.distinctUntilChanged()
 
     fun <T> get(setting: SettingKey<T>): Flow<T> = stored.map { it[setting.key] ?: setting.resolvedDefault }.distinctUntilChanged()
@@ -205,6 +210,23 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun <T> reset(setting: SettingKey<T>) {
         store.edit { it.remove(setting.key) }
+    }
+
+    /** Counts [today] as a day of use and says whether it is time to ask for a star, which happens once. */
+    suspend fun recordDayForStar(today: LocalDate): Boolean {
+        var ask = false
+        store.edit { preferences ->
+            if (preferences[SettingsKeys.STAR_ASKED.key] == true) return@edit
+            val day = today.toEpochDay().toInt()
+            var days = preferences[SettingsKeys.STAR_DAYS.key] ?: 0
+            if (preferences[SettingsKeys.STAR_LAST_DAY.key] != day) {
+                days++
+                preferences[SettingsKeys.STAR_DAYS.key] = days
+                preferences[SettingsKeys.STAR_LAST_DAY.key] = day
+            }
+            ask = days >= DAYS_BEFORE_STAR
+        }
+        return ask
     }
 
     /** Stores the running [version] and says whether it is new here, on the first start as well. */
@@ -227,3 +249,6 @@ internal fun <T> MutablePreferences.setSetting(setting: SettingKey<T>, value: T)
     this[setting.key] = value
     return true
 }
+
+/** Someone who comes back on this many days likes the app enough to be asked for a star. */
+internal const val DAYS_BEFORE_STAR = 3

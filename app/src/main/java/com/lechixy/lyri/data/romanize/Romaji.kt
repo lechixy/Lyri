@@ -65,11 +65,21 @@ internal object Romaji {
         return out.toString()
     }
 
-    fun of(words: List<JapaneseWord>): String {
+    fun of(words: List<JapaneseWord>): String = read(words).first
+
+    /** The romanization with a mark after each word. */
+    fun read(words: List<JapaneseWord>): Pair<String, List<ReadMark>> {
         val out = StringBuilder()
+        val marks = ArrayList<ReadMark>()
         var kana = StringBuilder()
+        var written = 0
+        // How much of the kana was there after each word, and how much of the line.
+        val ends = ArrayList<Pair<Int, Int>>()
         // Kana of one word are read together, as a small tsu at its end belongs to what follows.
         fun flush() {
+            val before = letterCount(out)
+            for ((end, letters) in ends) marks += ReadMark(before + letterCount(ofKana(kana.substring(0, end))), letters)
+            ends.clear()
             out.append(ofKana(kana.toString()))
             kana = StringBuilder()
         }
@@ -81,9 +91,11 @@ internal object Romaji {
                 if (!opened) out.append(' ')
             }
             kana.append(word.reading)
+            written += letterCount(word.text)
+            ends += kana.length to written
             opened = word.text.last() in OPENING
         }
         flush()
-        return out.toString()
+        return out.toString() to marks
     }
 }

@@ -426,6 +426,7 @@ private fun CardSection(studio: CardStudio, section: CardTab, cover: Boolean, ac
                     Triple(CardSide.End, R.string.card_side_end, R.drawable.ic_align_end),
                 )) Choice(stringResource(name), design.frame.side == side, accent, icon = icon) { frame(design.frame.copy(side = side)) }
             }
+            if (studio.content.hasTranslation) SwitchRow(stringResource(R.string.card_translation), design.frame.translation) { frame(design.frame.copy(translation = it)) }
             PercentSlider(stringResource(R.string.settings_text_size), Math.round(design.frame.size * 100), 50..100, { frame(studio.design.frame.copy(size = it / 100f)) }, true, accent, LocalContentColor.current, label, Modifier.padding(horizontal = 8.dp))
         }
     }

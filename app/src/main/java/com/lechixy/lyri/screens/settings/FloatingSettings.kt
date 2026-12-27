@@ -42,7 +42,10 @@ import kotlinx.coroutines.launch
 internal class OverlaySwitch(val on: Boolean, val allowed: Boolean, val onChange: (Boolean) -> Unit)
 
 @Composable
-internal fun rememberOverlaySwitch(): OverlaySwitch {
+internal fun rememberOverlaySwitch(
+    /** False where something else asks for the notifications. */
+    asksForNotifications: Boolean = true,
+): OverlaySwitch {
     val context = LocalContext.current
     val repository = LocalSettingsRepository.current
     val scope = rememberCoroutineScope()
@@ -60,7 +63,7 @@ internal fun rememberOverlaySwitch(): OverlaySwitch {
             if (!checked) return@launch
             if (!allowed) return@launch context.openOverlayAccess()
             LyricsOverlayService.start(context)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            if (asksForNotifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }

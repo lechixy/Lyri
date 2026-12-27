@@ -48,15 +48,16 @@ Lyri, [lechixy.dev](https://lechixy.dev) sitesindeki söz sayfasını Android'e 
 - **Kenarları ışıt:** ekranın çevresindeki ışık kelimelerle birlikte parlar; bulanık, şerit veya dalga olarak. Şiddetini ve kapladığı yeri üst çubuktan ayarla.
 - **Şarkının havasını gör:** sözleri sürekli yağmura, ateşe veya kara dönen şarkıların arkasında camda yağmur, kıvılcım veya kar.
 - **Kelimeyi hisset:** titreşim motoru olan cihazlarda temalı kelimeler söylenirken titreşebilir: kalp atar, gök gürler. Sen açana kadar kapalıdır.
-- **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler.
-- **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi. Üst çubuktan veya ayarlardan sen açana kadar kapalıdır.
+- **Başka alfabeleri oku:** Japonca, Çince, Korece, Kiril, Yunanca, Arapça ve diğerleri için romanize sözler. Okunuş da sözler gibi söylenen kelimeyle aydınlanır.
+- **Sözleri anla:** her satırın altında, cihazında Google Translate ile yapılan çevirisi; dilleri karışık şarkılarda da çalışır. Tünelde, küçük kartta ve paylaştığın görsellerde de, seçtiğin dilde yanında. Üst çubuktan veya ayarlardan sen açana kadar kapalıdır.
 - **Söz kaynaklarını seç:** Unison, lrc.red ve LRCLIB, istediğin sırayla. Yanlış söz gelirse başkasını seçebilir veya zamanını kaydırabilirsin. Kendi sözlerini dosyadan veya panodan getirebilir, satırları şarkıya dokunarak kendin zamanlayabilir ve istersen LRCLIB'de paylaşabilirsin.
-- **Sözleri göz önünde tut:** resim içinde resim veya diğer uygulamaların üzerinde, hızlı ayarlarda kendi kutucuğu olan küçük bir kart. Dört yazı boyutu her mesafeye uyar.
+- **Sözleri göz önünde tut:** istersen açabileceğin resim içinde resim veya diğer uygulamaların üzerinde, hızlı ayarlarda kendi kutucuğu olan küçük bir kart. Dört yazı boyutu her mesafeye uyar.
+- **Sözlerden haberin olsun:** başka bir uygulamada dinlemeye başlayınca tek ve sessiz bir bildirim, şarkıdan bir satırla sözleri önerir. Kendiliğinden kaybolur, üst üste kaydırıp atarsan seyrekleşir, istersen kapatırsın.
 - **Sahneye koy:** Lyri'yi ekran koruyucu olarak seç; cihaz şarj olurken kapağı, saati ve büyük sözleri göster.
 - **Satırları sakla ve paylaş:** bir satıra uzun basıp en fazla dört satır seç; favorilerine ekle veya resim olarak paylaş: biçimini ve arka planını seç, bir kelimeye dokunup efektini istediğin anda durdur. Ya da kayıt ekranında videosunu yap: Lyri yalnızca o satırları çalar ve videoyu galerine kaydeder; istersen ve müzik uygulaması izin veriyorsa (Spotify vermiyor) şarkının sesiyle. Düğmesiz bir görüntü veya şarkı bilgisi ve kontrolleriyle, uygulamanın düğmeleri olmadan Şimdi Çalıyor ekranı; dikey, yatay veya kare, şarkının arka planında, siyahta veya yeşil perdede. Ana ekran widget'ı her gün bir favorini gösterir.
 - **Kütüphaneyi kendine göre kur:** temaları düzenle, kendi kelimelerini ekle, hepsini bir dosyaya yedekle.
 - **Düzenini koru:** ayarların, kütüphanen, favori satırların ve şarkılara özel seçimlerin değiştikçe `Downloads/Lyri/lyri_settings.json` dosyasına kaydedilir ve yeniden kurulumdan sonra geri gelebilir. Başka bir konum seçebilir, elle içe ve dışa aktarabilirsin.
-- **Yerel Material 3:** telefon ve tablete uyan düzen, açık/koyu/AMOLED tema, Android 12+ için dinamik renkler.
+- **Yerel Material 3:** telefon ve tablete uyan düzen, aqua splash renginde açık/koyu/AMOLED tema, istersen Android 12+ için dinamik renkler.
 - **Dilini seç:** Türkçe ve İngilizce, sistem dilini takip etme seçeneğiyle.
 
 Sözler topluluk servislerinden gelir; bu yüzden bazı şarkıların sözü olmayabilir veya yalnızca satır zamanı bulunabilir.

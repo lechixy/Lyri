@@ -22,7 +22,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme, colours and lyrics</string>
     <string name="settings_thanks">Thanks to</string>
-    <string name="settings_thanks_elif">For the app icon, the banner design and the idea of whole lines</string>
+    <string name="settings_thanks_elif">For the aqua splash colour, the app’s theme and icon, whole lines and the ideas</string>
     <string name="settings_about">About</string>
     <string name="settings_about_summary">App version, source code and changelog</string>
     <string name="settings_back">Back</string>
@@ -35,9 +35,9 @@
     <string name="settings_theme_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_theme_amoled">AMOLED (true black)</string>
+    <string name="settings_theme_amoled">AMOLED</string>
     <string name="settings_dynamic_color">Dynamic colour</string>
-    <string name="settings_dynamic_color_summary">Use colours from your wallpaper</string>
+    <string name="settings_dynamic_color_summary">Use colours from your wallpaper instead of Lyri’s aqua splash</string>
     <string name="settings_search">Search settings</string>
     <string name="settings_access">Notification access</string>
     <string name="settings_colour">Colour</string>
@@ -184,9 +184,12 @@
     <string name="widget_summary">One of your favourite lines each day.</string>
     <string name="widget_empty">Hold a line in the lyrics and tap the heart. It will show here.</string>
     <string name="settings_translate">Translate lyrics</string>
-    <string name="settings_translate_summary">Shows what lyrics mean in the app\'s language, with Google Translate on this device. Each language is a download of about 30 MB over Wi-Fi. The lyrics stay here, but Google\'s ML Kit sends Google technical data about its use.</string>
-    <string name="translate_note">Shows under each line what it means in the app\'s language. Google Translate does it on this device: a language is a download of about 30 MB over Wi-Fi, and ML Kit sends Google technical data about its use.</string>
-    <string name="translate_in_list">The translation shows in the list, not in the tunnel.</string>
+    <string name="settings_translate_summary">Shows what lyrics mean in your language, with Google Translate on this device. Each language is a download of about 30 MB over Wi-Fi. The lyrics stay here, but Google\'s ML Kit sends Google technical data about its use.</string>
+    <string name="translate_note">Shows what each line means; the language is chosen in Settings. Google Translate does it on this device: a language is a download of about 30 MB over Wi-Fi, and ML Kit sends Google technical data about its use.</string>
+    <string name="translate_downloading">Downloading for the translation: %1$s</string>
+    <string name="translate_waiting">Waiting for Wi-Fi to download: %1$s</string>
+    <string name="translate_offline">Waiting for a connection to download: %1$s</string>
+    <string name="translate_over_mobile">Download over mobile data (about %1$d MB)</string>
     <string name="lyrics_translation">Translation</string>
     <string name="studio">Time the lines</string>
     <string name="studio_tap">This line starts</string>
@@ -445,11 +448,7 @@
     <string name="welcome_look_title">How should lyrics look?</string>
     <string name="welcome_look_body">Pick the one you like. You can change it at any time from the top of Now Playing.</string>
     <string name="welcome_look_list">List</string>
-    <string name="welcome_look_list_body">Lines flow from top to bottom, calm and easy to read</string>
-    <string name="welcome_look_tunnel">Tunnel</string>
-    <string name="welcome_look_tunnel_body">Words fly towards you among the stars</string>
-    <string name="welcome_floating_title">Take the lyrics with you</string>
-    <string name="welcome_floating_body">While you are in another app, a small card can keep singing along. Entirely up to you.</string>
+    <string name="welcome_look_list_body">Calm and easy to read</string>
     <string name="welcome_floating_switch">Floating lyrics</string>
     <string name="welcome_floating_ask">Android will ask you to allow showing over other apps</string>
     <string name="welcome_floating_ready">The permission is already there, just switch it on</string>
@@ -460,7 +459,6 @@
     <string name="welcome_almost_body">You can look around now. To see lyrics, Lyri still needs notification access.</string>
     <string name="welcome_sum_access_on">Lyri can see the playing song</string>
     <string name="welcome_sum_access_off">Notification access is off. Tap to go back to it</string>
-    <string name="welcome_sum_look">Lyrics as: %1$s</string>
     <string name="welcome_sum_floating_on">Floating lyrics are on</string>
     <string name="welcome_sum_floating_off">Floating lyrics are off, you can switch them on in Settings</string>
     <string name="welcome_begin">Let\'s begin</string>
@@ -489,6 +487,8 @@
     <string name="provider_lrclib_summary">The widest open collection</string>
     <string name="settings_romanized">Romanized lyrics</string>
     <string name="settings_romanized_summary">Shows how lyrics in other scripts are read, in Latin letters under each line.</string>
+    <string name="settings_romanized_fill">Follow the words</string>
+    <string name="settings_romanized_fill_summary">The romanization lights up with the word being sung, as the lyrics do.</string>
     <string name="script_japanese">Japanese</string>
     <string name="script_chinese">Chinese</string>
     <string name="script_korean">Korean</string>
@@ -520,9 +520,6 @@
     <string name="settings_backup_export_failed">Couldn\'t save the settings backup</string>
     <string name="settings_backup_unsupported_version">This backup\'s version isn\'t supported</string>
     <string name="settings_backup_restore_choice_failed">Couldn\'t save your choice, try again</string>
-    <string name="welcome_backup_title">Been here before?</string>
-    <string name="welcome_backup_body">If you have a Lyri backup, bring back your settings and your library. If not, just go on.</string>
-    <string name="welcome_backup_found_body">I found a backup from last time. Your settings and your library can come back as you left them.</string>
     <!-- Pairs: the first title goes with the first note. -->
     <string-array name="instrumental_titles">
         <item>This one speaks without words</item>
@@ -536,4 +533,47 @@
         <item>Humming along is more than welcome.</item>
         <item>The stage belongs to the instruments.</item>
     </string-array>
+    <string name="reminder_channel">Lyrics of the playing song</string>
+    <string name="download_channel">Language downloads</string>
+    <string name="reminder_title">The lyrics of %1$s are ready</string>
+    <string name="reminder_favorite">%1$s · A line you love</string>
+    <string name="reminder_line" translatable="false">♪ %1$s</string>
+    <string name="reminder_float">Open in a small window</string>
+    <string name="reminder_mute">Not today</string>
+    <string name="settings_group_notifications">Notifications</string>
+    <string name="settings_reminder">Offer the lyrics</string>
+    <string name="settings_reminder_summary">A quiet notification with a line of the song that plays in another app. It leaves by itself, and comes less often if you keep swiping it away.</string>
+    <string name="reminder_moments">At special moments</string>
+    <string name="reminder_session">Each time I start listening</string>
+    <string name="reminder_daily">Once a day</string>
+    <string name="settings_notifications_allow">Allow notifications</string>
+    <string name="settings_notifications_allow_summary">Android does not let Lyri send notifications now.</string>
+    <string name="welcome_sum_notify_on">Lyri can let you know</string>
+    <string name="welcome_sum_notify_off">Lyri may not let you know yet. Tap to go back to it</string>
+    <string name="welcome_backup_have">I have a Lyri backup</string>
+    <string name="welcome_backup_restore">Bring back my last backup</string>
+    <string name="welcome_look_words">Tunnel, word by word</string>
+    <string name="welcome_look_words_body">Words fly towards you</string>
+    <string name="welcome_look_lines">Tunnel, line by line</string>
+    <string name="welcome_look_lines_body">The line builds up in the middle</string>
+    <string name="welcome_elsewhere_title">Take the lyrics with you</string>
+    <string name="welcome_elsewhere_body">While you are in another app too. Both are up to you.</string>
+    <string name="welcome_notify_switch">Notifications</string>
+    <string name="welcome_notify_ask">May I let you know? A line of the song you start, and languages being downloaded. No sound.</string>
+    <string name="welcome_notify_on">On. I will be quiet and brief</string>
+    <string name="settings_translate_to">Translate into</string>
+    <string name="settings_translate_to_app">Same as the app</string>
+    <string name="settings_languages">Downloaded languages</string>
+    <string name="settings_languages_summary">See what is on the device for the translation, and delete what you do not need.</string>
+    <string name="languages_none">No language has been downloaded yet.</string>
+    <string name="languages_note">A language you delete is downloaded again when a song needs it.</string>
+    <string name="languages_size">About %1$d MB</string>
+    <string name="languages_delete">Delete %1$s</string>
+    <string name="card_translation">Translation</string>
+    <string name="star_card_title">Enjoying Lyri?</string>
+    <string name="star_card_text">Leave a star on GitHub, it helps me a lot.</string>
+    <string name="star_give">Give a star</string>
+    <string name="star_dialog_title">Do you like Lyri?</string>
+    <string name="star_dialog_text">It is free and open source. If you like it, a star on GitHub is all it takes.</string>
+    <string name="star_close">Close</string>
 </resources>

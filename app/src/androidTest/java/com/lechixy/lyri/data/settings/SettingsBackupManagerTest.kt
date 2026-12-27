@@ -86,13 +86,13 @@ class SettingsBackupManagerTest {
         assertTrue(second.manager.startupRestoreOffer() is StartupBackup.Found)
         // Until the user has decided, nothing is written over the earlier file.
         val before = file.readText()
-        second.settings.set(SettingsKeys.PIP, false)
+        second.settings.set(SettingsKeys.PIP, true)
         delay(1_500)
         assertEquals(before, file.readText())
 
         assertEquals("tr", second.manager.restoreFoundBackup())
         assertEquals("Amoled", second.settings.get(SettingsKeys.THEME_MODE).first())
-        assertEquals(true, second.settings.get(SettingsKeys.PIP).first())
+        assertEquals(false, second.settings.get(SettingsKeys.PIP).first())
         assertEquals(listOf(UserKeyword("love", "canım")), second.library.customization.first().keywords)
         assertEquals(SongChoice(300, 7, Lyrics.Plain("words")), second.songs.get("a"))
         assertEquals(listOf(line), second.favorites.all.first())
@@ -109,15 +109,15 @@ class SettingsBackupManagerTest {
         install.manager.finishStartupRestore(preserveBackup = true)
         delay(1_500)
         assertEquals("old", file.readText())
-        install.settings.set(SettingsKeys.PIP, false)
-        until { "\"pip\":false" in file.readText() }
+        install.settings.set(SettingsKeys.PIP, true)
+        until { "\"pip\":true" in file.readText() }
     }
 
     @Test fun aBrokenFileChangesNothing() = runBlocking {
         val install = Install("broken")
-        file.writeText("""{"version":1,"settings":{"pip":false,"theme_mode":"Pink"}}""")
+        file.writeText("""{"version":1,"settings":{"pip":true,"theme_mode":"Pink"}}""")
         assertTrue(runCatching { install.manager.importFrom(Uri.fromFile(file)) }.isFailure)
-        assertEquals(true, install.settings.get(SettingsKeys.PIP).first())
+        assertEquals(false, install.settings.get(SettingsKeys.PIP).first())
         val copy = File(root, "copy.json").apply { createNewFile() }
         install.manager.exportTo(Uri.fromFile(copy))
         assertEquals("system", install.manager.importFrom(Uri.fromFile(copy)))

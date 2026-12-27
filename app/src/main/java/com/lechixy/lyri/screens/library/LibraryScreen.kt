@@ -1,5 +1,10 @@
 package com.lechixy.lyri.screens.library
 
+import androidx.compose.ui.draw.clipToBounds
+import com.lechixy.lyri.components.backExit
+import com.lechixy.lyri.components.backEnter
+import com.lechixy.lyri.components.PageBackMotion
+import com.lechixy.lyri.components.BackPage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -115,25 +120,29 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
                 VerticalDivider()
             }
             CompositionLocalProvider(LocalSettingsSplitPane provides wide) {
-                NavHost(
-                    nav, startDestination = START, modifier = Modifier.weight(1f).fillMaxHeight(),
-                    enterTransition = { navigationEnter() }, exitTransition = { navigationExit() },
-                    popEnterTransition = { navigationPopEnter() }, popExitTransition = { navigationPopExit() },
-                ) {
-                    composable(START) {
-                        if (paneIsWide) TryPage(viewModel, back) { open("theme/$it") }
-                        else ThemeList(viewModel, list, null, onTry = { open(TRY) }, { open(FAVORITES) }, { open("theme/$it") }, Modifier.fillMaxSize())
-                    }
-                    composable(TRY) { TryPage(viewModel, back) { open("theme/$it") } }
-                    composable(FAVORITES) { FavoritesPage(back) }
-                    composable(THEME) { page ->
-                        val themes by viewModel.themes.collectAsStateWithLifecycle()
-                        val id = page.arguments?.getString("id")
-                        val theme = themes?.firstOrNull { it.id == id }
-                        // A theme that is deleted stays on its page until that has closed.
-                        var last by remember { mutableStateOf(theme) }
-                        if (theme != null) last = theme
-                        last?.let { ThemePage(it, viewModel, back) }
+                PageBackMotion(nav) {
+                    NavHost(
+                        nav, startDestination = START, modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds(),
+                        enterTransition = { navigationEnter() }, exitTransition = { navigationExit() },
+                        popEnterTransition = { navigationPopEnter() }, popExitTransition = { navigationPopExit() },
+                        predictivePopEnterTransition = { _ -> backEnter() },
+                        predictivePopExitTransition = { _ -> backExit() },
+                    ) {
+                        composable(START) { BackPage {
+                            if (paneIsWide) TryPage(viewModel, back) { open("theme/$it") }
+                            else ThemeList(viewModel, list, null, onTry = { open(TRY) }, { open(FAVORITES) }, { open("theme/$it") }, Modifier.fillMaxSize())
+                        } }
+                        composable(TRY) { BackPage { TryPage(viewModel, back) { open("theme/$it") } } }
+                        composable(FAVORITES) { BackPage { FavoritesPage(back) } }
+                        composable(THEME) { page -> BackPage {
+                            val themes by viewModel.themes.collectAsStateWithLifecycle()
+                            val id = page.arguments?.getString("id")
+                            val theme = themes?.firstOrNull { it.id == id }
+                            // A theme that is deleted stays on its page until that has closed.
+                            var last by remember { mutableStateOf(theme) }
+                            if (theme != null) last = theme
+                            last?.let { ThemePage(it, viewModel, back) }
+                        } }
                     }
                 }
             }

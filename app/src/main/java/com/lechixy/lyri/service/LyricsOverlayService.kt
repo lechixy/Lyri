@@ -77,6 +77,7 @@ class LyricsOverlayService : Service() {
             stopSelf()
             return
         }
+        onScreen.floating.value = true
         screenOn.value = getSystemService(PowerManager::class.java).isInteractive
         ContextCompat.registerReceiver(
             this, screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }, ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -128,6 +129,7 @@ class LyricsOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        onScreen.floating.value = false
         window?.let {
             it.hide()
             unregisterReceiver(screen)
