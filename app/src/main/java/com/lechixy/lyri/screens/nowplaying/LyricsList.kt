@@ -555,7 +555,10 @@ private fun LyricLineRow(
         )
     }
 
-    /** A frame of what stands under a voice, which only fills and does nothing else. The voice above it is drawn first. */
+    /**
+     * A frame of what stands under a voice, which only fills and does nothing else. The voice above it is drawn first.
+     * Pass it on in a lambda: references to it are equal whatever it captured, so the line would not learn that it is current.
+     */
     fun noteFrame(colors: SungColors): SungFrame {
         if (isActive) return SungFrame(colors, active = true, positionMs = scene.position(), motion = false)
         val since = SystemClock.uptimeMillis() - rest.endedMs
@@ -582,7 +585,7 @@ private fun LyricLineRow(
     Column(modifier, horizontalAlignment = if (row.line.second) Alignment.End else Alignment.Start) {
         row.lead?.let { layer ->
             Voice(layer, scene, leadType, { frame(0) }, width, onTap = tap(0), hold) { onEffect(0, it) }
-            Reading(layer.line, scene, leadType, width, distance, ::noteFrame)
+            Reading(layer.line, scene, leadType, width, distance) { noteFrame(it) }
             UnderLine(layer.line.text, scene.translated[layer.line.text], leadType, width, scene.motion, distance)
         }
         row.backing?.let { layer ->
@@ -596,7 +599,7 @@ private fun LyricLineRow(
                 },
                 tap(1), hold,
             ) { onEffect(1, it) }
-            Reading(layer.line, scene, type, width, distance, ::noteFrame)
+            Reading(layer.line, scene, type, width, distance) { noteFrame(it) }
             UnderLine(layer.line.text, scene.translated[layer.line.text], type, width, scene.motion, distance)
         }
     }

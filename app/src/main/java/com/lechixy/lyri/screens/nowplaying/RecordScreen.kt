@@ -383,7 +383,7 @@ internal fun RecordScreen(state: NowPlayingUiState.Playing, settings: LyriSettin
                 Panel(options.copy(look = look, pageTunnel = pageTunnel, sound = withSound), refused, settings, lyrics.tunnel.isNotEmpty(), cover != null, span, album.primary, Modifier.widthIn(max = room).heightIn(max = if (lying) maxHeight else maxHeight * 0.6f), { change(it.copy(sound = options.sound)) }, {
                     change(options.copy(sound = it))
                     if (it && refused) actions.onSilentPlayer(player, false)
-                }, onClose, ::start)
+                }, onClose, { start() })
             }
             made?.let {
                 AnimatedVisibility(phase == RecordPhase.Done, Modifier.align(if (lying) Alignment.CenterEnd else Alignment.BottomCenter), fadeIn(tween(220)), fadeOut(tween(160))) {

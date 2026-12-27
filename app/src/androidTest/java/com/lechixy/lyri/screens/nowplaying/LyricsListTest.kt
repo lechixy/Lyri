@@ -230,6 +230,30 @@ class LyricsListTest {
         assertEquals(start, end, 0.08f)
     }
 
+    /** Every line's reading fills in its turn, not only that of the line that was current when the lyrics came up. */
+    @Test fun theNextReadingFillsToo() {
+        val song = listOf("君の" to 0L, "世界" to 8_000L, "空の" to 16_000L).map { (text, start) ->
+            LyricRow.Line(LyricLine(text, start, start + 8_000, listOf(LyricWord(text, start, start + 4_000))), start + 8_000)
+        }
+        val readings = mapOf("君の" to "kimino", "世界" to "sekai", "空の" to "sorano").mapValues { com.lechixy.lyri.data.romanize.Romanized(it.value) }
+        var position by mutableStateOf(6_000L)
+        compose.setContent {
+            CompositionLocalProvider(LocalRomanizedFill provides true, LocalContentColor provides Color.White) {
+                LyricsList(song, { position }, Modifier.height(700.dp).fillMaxWidth().background(Color.Black).testTag("lyrics"), romanized = readings)
+            }
+        }
+        fun light(reading: String): Float {
+            compose.waitForIdle()
+            val image = compose.onNodeWithText(reading, useUnmergedTree = true).captureToImage().toPixelMap()
+            return (0 until image.width).maxOf { x -> (0 until image.height).maxOf { y -> image[x, y].luminance() } }
+        }
+        for ((at, sung) in listOf(6_000L to "kimino", 14_000L to "sekai", 22_000L to "sorano")) {
+            position = at
+            val lights = readings.values.associate { it.text to light(it.text) }
+            assertTrue("$sung in $lights", lights.all { (text, light) -> if (text == sung) light > 0.8f else light < 0.6f })
+        }
+    }
+
     /** Translations that come later push the lines apart little by little, and the current line keeps its place. */
     @Test fun notesComeInAndTheCurrentLineStays() {
         val rows = List(20) { LyricRow.Line(LyricLine("line $it", it * 10_000L, (it + 1) * 10_000L), (it + 1) * 10_000L) }
