@@ -1,0 +1,12 @@
+{
+  "name": "lechixy",
+  "owner": { "name": "lechixy", "url": "https://github.com/lechixy" },
+  "description": "Claude Code skills by lechixy",
+  "plugins": [
+    {
+      "name": "yayina-hazirla",
+      "source": "./",
+      "description": "A release checklist for apps: design, UX, motion, settings and publishing."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "yayina-hazirla",
+  "version": "1.0.0",
+  "description": "Checks an app against one release checklist for design, UX, motion, settings and publishing, then fixes what you approve. The skill is written in Turkish.",
+  "author": { "name": "lechixy", "url": "https://github.com/lechixy" },
+  "homepage": "https://github.com/lechixy/yayina-hazirla",
+  "repository": "https://github.com/lechixy/yayina-hazirla",
+  "license": "MIT",
+  "keywords": ["release", "checklist", "design", "ux", "animation", "android", "winui", "gpui"]
+}
