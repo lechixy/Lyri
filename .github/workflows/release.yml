@@ -64,6 +64,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lyri-release.keystore
           REQUIRE_RELEASE_SIGNING: 'true'
+          # Only the published builds report crashes. A DSN only allows sending, so it is not a secret.
+          ORG_GRADLE_PROJECT_sentryDsn: https://db2a6070cdb85481a8d01d98d3792dca@o4512701723377664.ingest.de.sentry.io/4512701730259024
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
