@@ -58,6 +58,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Large lyrics for the passenger of a car, on the phone itself. -->
+        <activity
+            android:name=".PassengerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:label="@string/passenger"
+            android:launchMode="singleTop"
+            android:screenOrientation="sensorLandscape" />
+
         <receiver
             android:name=".widget.LineWidget"
             android:exported="false"

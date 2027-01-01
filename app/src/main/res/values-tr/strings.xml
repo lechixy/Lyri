@@ -129,6 +129,13 @@
     <string name="stage">Lyri sahnesi</string>
     <string name="settings_stage_summary">Ekran koruyucu olarak kapak, saat ve büyük sözler; örneğin cihaz şarj olurken. Sistem ayarlarında Lyri\'yi seç.</string>
     <string name="settings_stage_section">Ekran koruyucu</string>
+    <string name="passenger">Yolcu modu</string>
+    <string name="passenger_offer">Sözler yolcu için hazır</string>
+    <string name="passenger_offer_text">Yatay ekranda büyük sözler, kapak ve saat. Sürücü için değil, yolcu için.</string>
+    <string name="settings_passenger_section">Arabada</string>
+    <string name="settings_passenger_summary">Telefon Android Auto\'ya bağlıyken müzik çalınca sessiz bir bildirim, telefonda büyük sözleri açmayı önerir. Sürücü için değil, yolcu için.</string>
+    <string name="settings_passenger_open">Yolcu görünümünü aç</string>
+    <string name="settings_passenger_open_summary">Yatay ekranda büyük sözler; şarkı çaldıkça ekran kapanmaz.</string>
     <string name="settings_edge_light">Kenar ışığı</string>
     <string name="settings_edge_light_summary">Ekranın kenarlarında kelimelerle birlikte parlayan ışık.</string>
     <string name="settings_edge_light_style">Tarz</string>

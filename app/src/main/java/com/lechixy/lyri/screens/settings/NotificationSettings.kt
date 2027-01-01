@@ -17,9 +17,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.lechixy.lyri.PassengerActivity
 import com.lechixy.lyri.R
 import com.lechixy.lyri.components.settings.SettingAction
 import com.lechixy.lyri.components.settings.SettingDropdown
+import com.lechixy.lyri.components.settings.SettingSwitch
 import com.lechixy.lyri.data.reminder.ReminderMode
 import com.lechixy.lyri.data.settings.SettingsKeys
 import com.lechixy.lyri.util.openOwnNotifications
@@ -65,6 +67,26 @@ internal fun ReminderSetting(notifications: NotificationSwitch = rememberNotific
         options = ReminderMode.entries.map { it.name to stringResource(it.label) }, icon = R.drawable.ic_notifications,
         onValueChanged = { if (it != ReminderMode.Off.name && !notifications.allowed) notifications.ask() },
     )
+    AllowNotifications(notifications)
+}
+
+/** The offer to the passenger, and the view it opens, which can be opened from here at any time. */
+@Composable
+internal fun PassengerSetting(notifications: NotificationSwitch = rememberNotificationSwitch()) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val context = LocalContext.current
+    SettingSwitch(
+        SettingsKeys.PASSENGER, stringResource(R.string.passenger),
+        description = stringResource(R.string.settings_passenger_summary), icon = R.drawable.ic_car,
+    )
+    SettingAction(
+        stringResource(R.string.settings_passenger_open), { context.startActivity(PassengerActivity.intent(context)) },
+        description = stringResource(R.string.settings_passenger_open_summary), icon = R.drawable.ic_stage,
+    )
+    AllowNotifications(notifications)
+}
+
+@Composable
+private fun AllowNotifications(notifications: NotificationSwitch) {
     if (!notifications.allowed) SettingAction(
         stringResource(R.string.settings_notifications_allow), notifications.ask,
         description = stringResource(R.string.settings_notifications_allow_summary), icon = R.drawable.ic_info,

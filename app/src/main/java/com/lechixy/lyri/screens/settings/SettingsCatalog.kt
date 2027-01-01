@@ -252,6 +252,8 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
             val context = LocalContext.current
             SettingAction(stringResource(R.string.stage), context::openScreenSaver, description = stringResource(R.string.settings_stage_summary), icon = R.drawable.ic_stage)
         },
+        SettingsEntry("passenger", R.string.passenger, R.string.settings_passenger_summary, SettingsDestinations.FLOATING, R.string.settings_passenger_section,
+            searchTerms = listOf(R.string.settings_passenger_open)) { PassengerSetting() },
         SettingsEntry("pip", R.string.settings_pip, R.string.settings_pip_summary, SettingsDestinations.FLOATING, R.string.settings_pip_section) {
             SettingSwitch(
                 SettingsKeys.PIP, stringResource(R.string.settings_pip),

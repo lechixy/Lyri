@@ -122,6 +122,9 @@ object SettingsKeys {
     /** The name of a [ReminderMode]: when the lyrics of a playing song are offered in a notification. */
     val SONG_REMINDER = SettingKey(stringPreferencesKey("song_reminder"), ReminderMode.Session.name, validator = nameOf<ReminderMode>())
 
+    /** Whether the passenger is offered large lyrics while the phone is connected to a car. */
+    val PASSENGER = SettingKey(booleanPreferencesKey("passenger"), true)
+
     /** Whether leaving the app while a song plays keeps its lyrics in a small window. */
     val PIP = SettingKey(booleanPreferencesKey("pip"), false)
 
@@ -148,7 +151,7 @@ object SettingsKeys {
             IS_FIRST_RUN, LAST_USED_VERSION, STAR_DAYS, STAR_LAST_DAY, STAR_ASKED, ONBOARDING_DONE, APP_LANGUAGE, CRASH_REPORTS, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, ROMANIZE_FILL, TRANSLATE, TRANSLATE_TO, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP, TUNNEL_WORDS,
-            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WEATHER_LOOK, WEATHER_AMOUNT, WEATHER_COVER, WEATHER_FROST, WEATHER_LIGHTNING, WEATHER_SLOW, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS, SONG_REMINDER,
+            EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WEATHER_LOOK, WEATHER_AMOUNT, WEATHER_COVER, WEATHER_FROST, WEATHER_LIGHTNING, WEATHER_SLOW, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS, SONG_REMINDER, PASSENGER,
         )
     }
 }

@@ -1,6 +1,7 @@
 [versions]
 agp = "9.5.3"
 appcompat = "1.8.0"
+carApp = "1.8.0"
 coilCompose = "3.7.0"
 coreKtx = "1.20.0"
 coreSplashscreen = "1.2.0"
@@ -32,6 +33,7 @@ sentry = "8.69.1"
 [libraries]
 markwon-linkify = { module = "io.noties.markwon:linkify", version.ref = "markwon" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-car-app = { module = "androidx.car.app:app", version.ref = "carApp" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastorePreferences" }

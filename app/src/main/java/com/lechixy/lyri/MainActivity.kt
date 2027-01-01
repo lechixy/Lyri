@@ -406,7 +406,7 @@ private fun rememberTouchedLately(watching: Boolean): State<Boolean> {
 }
 
 @Composable
-private fun HideSystemBars(hidden: Boolean) {
+internal fun HideSystemBars(hidden: Boolean) {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
     LaunchedEffect(window, hidden) {

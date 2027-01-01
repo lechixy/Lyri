@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.core.graphics.scale
 import com.lechixy.lyri.MainActivity
+import com.lechixy.lyri.PassengerActivity
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.reminder.REMINDER_STAYS_MS
 import com.lechixy.lyri.data.reminder.Reminder
@@ -39,9 +40,11 @@ import kotlinx.coroutines.launch
 
 private const val REMINDER_CHANNEL = "song_reminder"
 private const val DOWNLOAD_CHANNEL = "downloads"
+private const val PASSENGER_CHANNEL = "passenger"
 /** 1 and 2 belong to the services for the floating lyrics and for a recording. */
 private const val REMINDER_ID = 11
 private const val DOWNLOAD_ID = 12
+private const val PASSENGER_ID = 13
 /** Side of the cover in a notification, in pixels. */
 private const val COVER_PX = 256
 
@@ -86,6 +89,22 @@ class LyriNotifications @Inject constructor(@ApplicationContext private val cont
     }
 
     fun hideReminder() = manager.cancel(REMINDER_ID)
+
+    /** Offers the large lyrics to the passenger. It names no song, as it stays while the songs change. */
+    fun showPassenger() {
+        val text = context.getString(R.string.passenger_offer_text)
+        post(
+            PASSENGER_ID,
+            builder(PASSENGER_CHANNEL, R.string.passenger)
+                .setContentTitle(context.getString(R.string.passenger_offer))
+                .setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 2, PassengerActivity.intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)),
+        )
+    }
+
+    fun hidePassenger() = manager.cancel(PASSENGER_ID)
 
     /** Null takes it away. */
     fun show(download: LanguageDownload?) {

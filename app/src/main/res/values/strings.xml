@@ -131,6 +131,13 @@
     <string name="stage">Lyri stage</string>
     <string name="settings_stage_summary">Cover, clock and large lyrics as the screen saver, for example while the device charges. Choose Lyri in the system\'s settings.</string>
     <string name="settings_stage_section">Screen saver</string>
+    <string name="passenger">Passenger mode</string>
+    <string name="passenger_offer">Lyrics for the passenger</string>
+    <string name="passenger_offer_text">Large lyrics with the cover and the clock, in landscape. For the passenger, not the driver.</string>
+    <string name="settings_passenger_section">In the car</string>
+    <string name="settings_passenger_summary">When the phone is connected to Android Auto and music plays, a quiet notification offers large lyrics on the phone. For the passenger, not the driver.</string>
+    <string name="settings_passenger_open">Open the passenger view</string>
+    <string name="settings_passenger_open_summary">Large lyrics in landscape; the screen stays on while a song plays.</string>
     <string name="settings_edge_light">Edge light</string>
     <string name="settings_edge_light_summary">Light at the edges of the screen that swells with the words.</string>
     <string name="settings_edge_light_style">Style</string>

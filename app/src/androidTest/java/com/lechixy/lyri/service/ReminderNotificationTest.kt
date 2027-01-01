@@ -3,6 +3,8 @@ package com.lechixy.lyri.service
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
@@ -10,6 +12,7 @@ import android.os.SystemClock
 import android.service.notification.StatusBarNotification
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.lechixy.lyri.PassengerActivity
 import com.lechixy.lyri.R
 import com.lechixy.lyri.data.playback.NowPlaying
 import com.lechixy.lyri.data.playback.PlaybackOrigin
@@ -87,6 +90,22 @@ class ReminderNotificationTest {
         offer().deleteIntent.send()
         Thread.sleep(500)
         assertEquals(1, memory.read().swipes)
+    }
+
+    @Test fun thePassengersOfferOpensTheLargeLyrics() {
+        notifications.showPassenger()
+        waitFor { posted("passenger") != null }
+        val offer = posted("passenger")!!.notification
+        assertEquals(context.getString(R.string.passenger_offer), offer.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(NotificationManager.IMPORTANCE_LOW, manager.getNotificationChannel("passenger").importance)
+        val opened = instrumentation.addMonitor(PassengerActivity::class.java.name, null, false)
+        context.startActivity(PassengerActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val activity = opened.waitForActivityWithTimeout(10_000)
+        assertNotNull(activity)
+        waitFor { activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+        instrumentation.runOnMainSync { activity.finish() }
+        notifications.hidePassenger()
+        waitFor { posted("passenger") == null }
     }
 
     @Test fun aDownloadIsShownUntilItIsDone() {
