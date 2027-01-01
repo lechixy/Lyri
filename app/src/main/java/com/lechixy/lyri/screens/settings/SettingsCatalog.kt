@@ -127,6 +127,12 @@ internal fun settingsCatalog(viewModel: SettingsViewModel): List<SettingsEntry> 
                 description = stringResource(R.string.settings_backup_export_description), icon = R.drawable.ic_upload, enabled = backup?.enabled == true,
             )
         },
+        SettingsEntry("crash-reports", R.string.settings_crash_reports, R.string.settings_crash_reports_description, general, R.string.settings_group_privacy) {
+            SettingSwitch(
+                SettingsKeys.CRASH_REPORTS, stringResource(R.string.settings_crash_reports),
+                description = stringResource(R.string.settings_crash_reports_description), icon = R.drawable.ic_lock,
+            )
+        },
         SettingsEntry("tour", R.string.settings_tour, R.string.settings_tour_summary, general, R.string.settings_group_help) {
             SettingAction(
                 stringResource(R.string.settings_tour), viewModel::restartOnboarding,

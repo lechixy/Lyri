@@ -108,8 +108,9 @@ Kaynaktan derlemek için JDK 21 ve güncel Android Studio ile projeyi aç veya `
 - Kaydettiğin videolar cihazında kalır. Şarkının sesini açarsan Android mikrofon iznini ve her seferinde ekranın kaydedilip kaydedilemeyeceğini sorar; Lyri ne mikrofonu ne de ekranı kullanır, yalnızca diğer uygulamaların medya olarak çaldığı sesi alır.
 - Çeviri sen açana kadar kapalıdır. Açınca [ML Kit](https://developers.google.com/ml-kit/language/translation) üzerinden [Google Translate](https://cloud.google.com/translate) kullanır: diller Google'dan iner ve sözler cihazında çevrilir, ama ML Kit cihaz ve kullanımıyla ilgili teknik verileri Google'a gönderir.
 - Kendin zamanladığın sözler cihazında kalır. Yalnızca sen göndermeyi seçip onaylarsan LRCLIB'de yayımlanır.
-- Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar.
-- Ayarların, kütüphanen, favori satırların ve bulunan sözler cihazında kalır. Otomatik yedek, İndirilenler klasöründe düz bir dosyadır; favori satırlarını ve başka söz seçtiğin veya zamanını kaydırdığın şarkıları içerir ve Android'in kendi yedeğine girebilir. Lyri'nin hesabı veya veri toplayan bir sunucusu yoktur.
+- Kelime temalarını lechixy.dev'den indirir, yeni sürümler için GitHub'a bakar. Güncellemeyi yalnızca sen istersen GitHub'dan indirip kurar.
+- **Hata raporları ve kullanım verisi:** Lyri, sorunları bulmak ve uygulamayı geliştirmek için çökmeleri, donmaları ve ne sıklıkla açıldığını [Sentry](https://sentry.io/privacy/)'ye gönderir. Yanına uygulama sürümünü, Android sürümünü, cihazın modelini ve donanım bilgisini, bir de rastgele bir kurulum kimliğini ekler. Şarkıların, sözlerin ve müzik uygulamaların gönderilmez. Veriler yalnızca Lyri'yi geliştirmek için kullanılır, satılmaz. Varsayılan olarak açıktır; **Ayarlar > Genel > Gizlilik** bölümünden kapatabilirsin. Kapatınca gönderilmemiş raporlar ve kimlik silinir.
+- Ayarların, kütüphanen, favori satırların ve bulunan sözler cihazında kalır. Otomatik yedek, İndirilenler klasöründe düz bir dosyadır; favori satırlarını ve başka söz seçtiğin veya zamanını kaydırdığın şarkıları içerir ve Android'in kendi yedeğine girebilir. Lyri'nin hesabı veya bunları alan bir sunucusu yoktur.
 - Sözler sahiplerine aittir ve her şarkının altında adı yazan servisten gelir. Lyri bu servislerle veya herhangi bir müzik uygulamasıyla bağlantılı değildir.
 
 ## Katkıda bulunma

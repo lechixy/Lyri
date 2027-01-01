@@ -1,6 +1,7 @@
 package com.lechixy.lyri
 
 import android.app.Application
+import com.lechixy.lyri.data.diagnostics.CrashReports
 import com.lechixy.lyri.data.effects.EffectsUpdater
 import com.lechixy.lyri.data.favorites.FavoriteLines
 import com.lechixy.lyri.data.settings.SettingsBackupManager
@@ -20,10 +21,12 @@ class LyriApplication : Application() {
     @Inject lateinit var settingsBackup: SettingsBackupManager
     @Inject lateinit var favorites: FavoriteLines
     @Inject lateinit var downloads: DownloadNotifier
+    @Inject lateinit var crashReports: CrashReports
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onCreate() {
         super.onCreate()
+        scope.launch(Dispatchers.IO) { crashReports.run() }
         // New lyric themes from the site, ready for the next start.
         scope.launch { effects.refresh() }
         scope.launch(Dispatchers.IO) { settingsBackup.runAutomaticBackup() }

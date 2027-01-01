@@ -47,9 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lechixy.lyri.BuildConfig
 import com.lechixy.lyri.R
 import com.lechixy.lyri.components.ColoredAppText
-import com.lechixy.lyri.components.ReleaseDialog
 import com.lechixy.lyri.components.animatedCreatorCard
 import com.lechixy.lyri.components.releaseDateLabel
 import com.lechixy.lyri.components.settings.SettingCard
@@ -58,6 +58,7 @@ import com.lechixy.lyri.data.releases.GitHubRelease
 import com.lechixy.lyri.data.releases.ReleaseConfig
 import com.lechixy.lyri.data.releases.ReleaseDialogMode
 import com.lechixy.lyri.data.releases.ReleaseDialogRequest
+import com.lechixy.lyri.data.releases.newestRelease
 import com.lechixy.lyri.util.AppUtils.getVersionAndInfo
 import java.time.Instant
 
@@ -171,7 +172,10 @@ internal fun SettingsAboutPage(
             }
         }
     }
-    selected?.let { ReleaseDialog(ReleaseDialogRequest(ReleaseDialogMode.WhatsNew, it), { selected = null }) }
+    selected?.let { release ->
+        val update = release == newestRelease(state.releases, BuildConfig.VERSION_NAME)
+        ReleaseDialogHost(ReleaseDialogRequest(if (update) ReleaseDialogMode.UpdateAvailable else ReleaseDialogMode.WhatsNew, release), { selected = null })
+    }
 }
 
 @Composable

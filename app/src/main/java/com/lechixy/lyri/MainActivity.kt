@@ -69,6 +69,7 @@ import com.lechixy.lyri.data.settings.SettingsBackupManager
 import com.lechixy.lyri.data.settings.SettingsKeys
 import com.lechixy.lyri.data.settings.SettingsRepository
 import com.lechixy.lyri.data.settings.ThemeMode
+import com.lechixy.lyri.screens.settings.ReleaseDialogHost
 import com.lechixy.lyri.screens.settings.ReleaseViewModel
 import com.lechixy.lyri.screens.settings.SettingsBackupHost
 import com.lechixy.lyri.screens.settings.SettingsScreen
@@ -117,7 +118,6 @@ import com.lechixy.lyri.theme.LyriTheme
 import com.lechixy.lyri.util.LanguageUtils
 import kotlinx.coroutines.flow.first
 import com.lechixy.lyri.components.LyriTopBar
-import com.lechixy.lyri.components.ReleaseDialog
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.serialization.Serializable
@@ -297,7 +297,7 @@ private fun LyriApp(pip: PictureInPicture, lyricsOnScreen: LyricsOnScreen, resto
 
     val releaseDialogs by releases.dialogs.collectAsStateWithLifecycle()
     // One question at a time: what is new waits for the offer to restore a backup.
-    if (!restorePending) releaseDialogs.firstOrNull()?.let { ReleaseDialog(it, releases::dismiss) }
+    if (!restorePending) releaseDialogs.firstOrNull()?.let { ReleaseDialogHost(it, releases::dismiss) }
     // Never over lyrics that are running.
     StarHost(star, free = !restorePending && releaseDialogs.isEmpty() && !pip.shown && !fullscreen && !covered && !(playing && onNowPlaying))
 

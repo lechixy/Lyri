@@ -19,6 +19,10 @@
     <!-- Themed words that can be felt; off until the user turns it on. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Installing the app's own updates from GitHub; a Google Play build must go without these two. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <!-- Lists installed music apps for the "allowed apps" setting. -->
     <queries>
         <intent>
@@ -70,6 +74,16 @@
         <provider
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+
+        <!-- Crash reports start from LyriApplication, and only if the setting allows it. -->
+        <provider
+            android:name="io.sentry.android.core.SentryInitProvider"
+            android:authorities="${applicationId}.SentryInitProvider"
+            tools:node="remove" />
+        <provider
+            android:name="io.sentry.android.core.SentryPerformanceProvider"
+            android:authorities="${applicationId}.SentryPerformanceProvider"
             tools:node="remove" />
 
         <!-- Hands the picture of a few lines to the app it is shared with. -->

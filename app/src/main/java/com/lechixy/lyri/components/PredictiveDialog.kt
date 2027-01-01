@@ -103,8 +103,9 @@ internal fun PredictiveAlertDialog(
     text: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
+    dismissible: Boolean = true,
 ) {
-    PredictiveDialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
+    PredictiveDialog(onDismissRequest, DialogProperties(dismissible, dismissible, usePlatformDefaultWidth = false)) {
         DialogSurface(Modifier.padding(24.dp).widthIn(min = 280.dp, max = 560.dp).fillMaxWidth()) {
             Column(Modifier.padding(24.dp)) {
                 if (icon != null) {

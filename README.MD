@@ -130,8 +130,9 @@ On Windows, use `gradlew.bat assembleDebug`. APKs are written to `app/build/outp
 - Recorded videos stay on your device. If you turn on the song's sound, Android asks for the microphone permission and, each time, whether the screen may be recorded; Lyri then uses neither the microphone nor the screen, only the sound other apps play as media.
 - Translation is off until you turn it on. It then uses Google Translate through [ML Kit](https://developers.google.com/ml-kit/language/translation): languages are downloaded from Google and lyrics are translated on your device, but ML Kit sends Google technical data about the device and its use.
 - Lyrics you time yourself stay on your device. They are published on LRCLIB only when you choose to send them and confirm it.
-- Lyri downloads word themes from lechixy.dev and checks GitHub for new releases.
-- Settings, your library, favorite lines, and found lyrics stay on your device. The automatic backup is a plain file in your Downloads folder; it lists your favorite lines and the songs you chose other lyrics for or shifted, and Android's own backup may include it. Lyri has no account and no backend that collects your data.
+- Lyri downloads word themes from lechixy.dev and checks GitHub for new releases. An update is downloaded from GitHub and installed only when you choose to.
+- **Crash reports and usage data:** to find problems and improve the app, Lyri sends crashes, freezes, and how often it is opened to [Sentry](https://sentry.io/privacy/), with the app version, Android version, device model and hardware, and a random installation ID. It leaves out your songs, lyrics, and music apps. The data is used only to improve Lyri and is never sold. This is on by default; turn it off in **Settings > General > Privacy**, and unsent reports and the ID are deleted.
+- Settings, your library, favorite lines, and found lyrics stay on your device. The automatic backup is a plain file in your Downloads folder; it lists your favorite lines and the songs you chose other lyrics for or shifted, and Android's own backup may include it. Lyri has no account and no backend that receives them.
 - Lyrics belong to their owners and come from the services named under each song. Lyri is not affiliated with those services or with any music app.
 
 ## Contributing

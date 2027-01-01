@@ -67,9 +67,12 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             manifestPlaceholders["appLabel"] = "Lyri Test"
+            buildConfigField("String", "SENTRY_DSN", "\"\"")
         }
         release {
             signingConfig = signingConfigs.getByName("debug")
+            // Where crash reports go; without it the app sends none. A DSN only allows sending, so it is not a secret.
+            buildConfigField("String", "SENTRY_DSN", "\"${providers.gradleProperty("sentryDsn").getOrElse("")}\"")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -138,6 +141,9 @@ dependencies {
     // Translates lyrics on the device
     implementation(libs.mlkit.language.id)
     implementation(libs.mlkit.translate)
+
+    // Crash reports
+    implementation(libs.sentry.android.core)
 
     // Images
     implementation(libs.coil.compose)

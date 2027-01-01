@@ -44,6 +44,9 @@ object SettingsKeys {
     /** A copy of the language that the system keeps for the app, so that a backup has it; see [com.lechixy.lyri.util.LanguageUtils]. */
     val APP_LANGUAGE = SettingKey(stringPreferencesKey("app_language"), LanguageUtils.SYSTEM)
 
+    /** On unless turned off; see [com.lechixy.lyri.data.diagnostics.CrashReports]. */
+    val CRASH_REPORTS = SettingKey(booleanPreferencesKey("crash_reports"), true)
+
     /** The packages of the music apps to follow; empty means every one. */
     val ALLOWED_PACKAGES = SettingKey(stringSetPreferencesKey("allowed_packages"), emptySet())
 
@@ -142,7 +145,7 @@ object SettingsKeys {
 
     val ALL_KEYS: List<SettingKey<*>> by lazy {
         listOf(
-            IS_FIRST_RUN, LAST_USED_VERSION, STAR_DAYS, STAR_LAST_DAY, STAR_ASKED, ONBOARDING_DONE, APP_LANGUAGE, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
+            IS_FIRST_RUN, LAST_USED_VERSION, STAR_DAYS, STAR_LAST_DAY, STAR_ASKED, ONBOARDING_DONE, APP_LANGUAGE, CRASH_REPORTS, ALLOWED_PACKAGES, THEME_MODE, DYNAMIC_COLOR, PARTICLES, STAR_SYNC, SONG_INFO,
             SONG_INTRO, LYRICS_ORDER, LYRICS_OFF, LYRICS_WORDS_FIRST, ROMANIZE, ROMANIZE_SCRIPTS, ROMANIZE_FILL, TRANSLATE, TRANSLATE_TO, TUNNEL, TUNNEL_SLOW, PIP, OVERLAY, OVERLAY_SIZE,
             OVERLAY_OPACITY, OVERLAY_NEXT_LINE, OVERLAY_LOCKED, OVERLAY_RIGHT, OVERLAY_DOWN, TUNNEL_BACKDROP, TUNNEL_WORDS,
             EDGE_LIGHT, EDGE_LIGHT_COLOR, TEXT_SIZE, SONG_MOOD, WEATHER_LOOK, WEATHER_AMOUNT, WEATHER_COVER, WEATHER_FROST, WEATHER_LIGHTNING, WEATHER_SLOW, WORD_HAPTICS, EDGE_LIGHT_STRENGTH, EDGE_LIGHT_SIZE, TIME_LEFT, ROLLING_DIGITS, FULLSCREEN_INFO, COVER_STYLE, SILENT_PLAYERS, SONG_REMINDER,

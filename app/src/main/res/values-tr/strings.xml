@@ -220,7 +220,7 @@
     <string name="option_on">Açık</string>
     <string name="option_off">Kapalı</string>
     <string name="settings_general">Genel</string>
-    <string name="settings_general_summary">Dil, bildirim erişimi ve yedekleme</string>
+    <string name="settings_general_summary">Dil, bildirim erişimi, yedekleme ve gizlilik</string>
     <string name="settings_group_language">Dil</string>
     <string name="settings_app_language">Uygulama dili</string>
     <string name="settings_group_credits">Teşekkürler</string>
@@ -246,6 +246,16 @@
     <string name="release_no_notes">Sürüm notları şu anda kullanılamıyor, yayınlanan sürümleri GitHub’dan görüntüleyebilirsin</string>
     <string name="release_update">Güncelle</string>
     <string name="release_later">Daha sonra</string>
+    <string name="release_update_hint">%1$s indirilir ve bu sürümün üstüne kurulur. Verilerin kalır. Bitirmek için Lyri kapanır, yeniden açman yeterli</string>
+    <string name="release_update_permission">Android bir kez Lyri’nin kendi güncellemelerini kurmasına izin vermeni ister. İzni aç, sonra geri dön</string>
+    <string name="release_update_allow">Ayarları aç</string>
+    <string name="release_update_downloading">İndiriliyor, %%%1$d</string>
+    <string name="release_update_installing">Kuruluyor. Bitince Lyri kapanır, yeniden açman yeterli</string>
+    <string name="release_update_failed_download">İndirme tamamlanamadı. Bağlantını kontrol edip yeniden dene</string>
+    <string name="release_update_failed_space">Güncelleme için yeterli boş alan yok</string>
+    <string name="release_update_failed_incompatible">Bu Lyri farklı bir anahtarla imzalanmış, bu yüzden buradan güncellenemiyor</string>
+    <string name="release_update_failed_install">Android güncellemeyi kuramadı</string>
+    <string name="release_open_github">GitHub’ı aç</string>
     <string name="settings_floating">Yüzen sözler</string>
     <string name="settings_floating_summary">Başka uygulamalardayken sözler</string>
     <string name="settings_pip_section">Pencere içinde pencere</string>
@@ -431,6 +441,9 @@
         <item>Korunma</item>
     </string-array>
     <string name="settings_group_help">Yardım</string>
+    <string name="settings_group_privacy">Gizlilik</string>
+    <string name="settings_crash_reports">Hata raporları ve kullanım verisi</string>
+    <string name="settings_crash_reports_description">Sorunları bulup Lyri\'yi geliştirmeme yardımcı olur. Çökmeler, donmalar, uygulamanın ne sıklıkla açıldığı, cihaz ve uygulama sürümü gönderilir. Şarkıların, sözlerin ve müzik uygulamaların gönderilmez, veriler satılmaz.</string>
     <string name="settings_tour">Tanıtımı tekrar göster</string>
     <string name="settings_tour_summary">Lyri\'nin ne yaptığını ve neye ihtiyaç duyduğunu kısaca gezdirir</string>
     <string name="welcome_title">Selam, ben Lyri</string>

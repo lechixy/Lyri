@@ -1,6 +1,7 @@
 package com.lechixy.lyri.components
 
 import android.text.method.LinkMovementMethod
+import android.text.format.Formatter
 import android.text.util.Linkify
 import android.widget.TextView
 import androidx.compose.foundation.horizontalScroll
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -42,6 +44,8 @@ import com.lechixy.lyri.R
 import com.lechixy.lyri.data.releases.ReleaseConfig
 import com.lechixy.lyri.data.releases.ReleaseDialogMode
 import com.lechixy.lyri.data.releases.ReleaseDialogRequest
+import com.lechixy.lyri.data.releases.UpdateFailure
+import com.lechixy.lyri.data.releases.UpdateState
 import com.lechixy.lyri.data.releases.normalizeVersion
 import com.lechixy.lyri.util.FormatUtils
 import io.noties.markwon.AbstractMarkwonPlugin
@@ -57,7 +61,15 @@ import java.time.format.FormatStyle
 
 
 @Composable
-fun ReleaseDialog(request: ReleaseDialogRequest, onDismiss: () -> Unit) {
+fun ReleaseDialog(
+    request: ReleaseDialogRequest,
+    onDismiss: () -> Unit,
+    updateState: UpdateState = UpdateState.Idle,
+    /** Of the download, in bytes. */
+    updateSize: Long? = null,
+    /** Installs the update; without it the release is opened on GitHub. */
+    onUpdate: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val release = request.release
@@ -69,11 +81,14 @@ fun ReleaseDialog(request: ReleaseDialogRequest, onDismiss: () -> Unit) {
     val date = release.publicationTime?.let { releaseDateLabel(it) }
     PredictiveAlertDialog(
         onDismissRequest = onDismiss,
+        // A touch beside the dialog should not end a download.
+        dismissible = !updateState.busy,
         title = { Text(release.name?.takeIf { it.isNotBlank() } ?: release.tagName, maxLines = 3) },
-        text = {
+        text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .heightIn(max = 480.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -172,14 +187,60 @@ fun ReleaseDialog(request: ReleaseDialogRequest, onDismiss: () -> Unit) {
                     markwon.setParsedMarkdown(it, notes)
                 })
             }
-        }, confirmButton = {
-            TextButton(onClick = {
+            if (update && onUpdate != null) UpdateStatus(updateState, updateSize)
+        } }, confirmButton = {
+            val incompatible = updateState == UpdateState.Failed(UpdateFailure.Incompatible)
+            if (update && onUpdate != null && !incompatible) {
+                if (!updateState.busy) TextButton(onClick = onUpdate) {
+                    Text(stringResource(when (updateState) {
+                        UpdateState.NeedsPermission -> R.string.release_update_allow
+                        is UpdateState.Failed -> R.string.action_retry
+                        else -> R.string.release_update
+                    }))
+                }
+            } else TextButton(onClick = {
                 if (update) open(ReleaseConfig.STORE_URL.ifBlank { release.htmlUrl })
                 onDismiss()
-            }) { Text(stringResource(if (update) R.string.release_update else android.R.string.ok)) }
+            }) {
+                Text(stringResource(when {
+                    incompatible -> R.string.release_open_github
+                    update -> R.string.release_update
+                    else -> android.R.string.ok
+                }))
+            }
         }, dismissButton = {
-            if (update) TextButton(onClick = onDismiss) { Text(stringResource(R.string.release_later)) }
+            if (update) TextButton(onClick = onDismiss) {
+                Text(stringResource(if (updateState is UpdateState.Downloading) android.R.string.cancel else R.string.release_later))
+            }
         })
+}
+
+/** What tapping "Update" does, how far it is, or why it did not work. */
+@Composable
+private fun UpdateStatus(state: UpdateState, size: Long?) {
+    val context = LocalContext.current
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val text = when (state) {
+        UpdateState.Idle -> stringResource(R.string.release_update_hint, Formatter.formatShortFileSize(context, size ?: 0))
+        UpdateState.NeedsPermission -> stringResource(R.string.release_update_permission)
+        is UpdateState.Downloading -> stringResource(R.string.release_update_downloading, state.percent)
+        UpdateState.Installing, is UpdateState.Confirm -> stringResource(R.string.release_update_installing)
+        is UpdateState.Failed -> stringResource(when (state.reason) {
+            UpdateFailure.Download -> R.string.release_update_failed_download
+            UpdateFailure.Space -> R.string.release_update_failed_space
+            UpdateFailure.Incompatible -> R.string.release_update_failed_incompatible
+            UpdateFailure.Install -> R.string.release_update_failed_install
+        })
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (state) {
+            is UpdateState.Downloading -> LinearProgressIndicator({ state.percent / 100f }, Modifier.fillMaxWidth(), trackColor = track)
+            UpdateState.Installing, is UpdateState.Confirm -> LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = track)
+            else -> Unit
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall,
+            color = if (state is UpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

@@ -15,6 +15,9 @@ import com.lechixy.lyri.R
 import com.lechixy.lyri.data.releases.GitHubRelease
 import com.lechixy.lyri.data.releases.ReleaseDialogMode
 import com.lechixy.lyri.data.releases.ReleaseDialogRequest
+import com.lechixy.lyri.data.releases.UpdateFailure
+import com.lechixy.lyri.data.releases.UpdateState
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +32,7 @@ class ReleaseDialogTest {
         compose.setContent {
             var mode by remember { mutableStateOf(ReleaseDialogMode.UpdateAvailable) }
             val release = GitHubRelease("v2.0.0", name = "Release test", body = "# Heading\n\n- **Bold**", publishedAt = "2026-12-01T10:00:00Z")
-            MaterialTheme { ReleaseDialog(ReleaseDialogRequest(mode, release)) { mode = ReleaseDialogMode.WhatsNew } }
+            MaterialTheme { ReleaseDialog(ReleaseDialogRequest(mode, release), { mode = ReleaseDialogMode.WhatsNew }) }
         }
         compose.onNodeWithText(text(R.string.release_update)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.release_update_available)).assertIsDisplayed()
@@ -37,5 +40,26 @@ class ReleaseDialogTest {
         compose.onNodeWithText(text(android.R.string.ok)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.release_whats_new)).assertIsDisplayed()
         compose.onNodeWithText(text(R.string.release_update)).assertDoesNotExist()
+    }
+
+    @Test fun anUpdateShowsHowFarItIsAndWhyItFailed() {
+        var state by mutableStateOf<UpdateState>(UpdateState.Idle)
+        var updates = 0
+        compose.setContent {
+            val request = ReleaseDialogRequest(ReleaseDialogMode.UpdateAvailable, GitHubRelease("v2.0.0", body = "Notes"))
+            MaterialTheme { ReleaseDialog(request, {}, state, 1_000, { updates++ }) }
+        }
+        compose.onNodeWithText(text(R.string.release_update)).performClick()
+        compose.runOnIdle { assertEquals(1, updates); state = UpdateState.NeedsPermission }
+        compose.onNodeWithText(text(R.string.release_update_allow)).assertIsDisplayed()
+        compose.runOnIdle { state = UpdateState.Downloading(40) }
+        compose.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.release_update_downloading, 40)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.release_update)).assertDoesNotExist()
+        compose.onNodeWithText(text(android.R.string.cancel)).assertIsDisplayed()
+        compose.runOnIdle { state = UpdateState.Failed(UpdateFailure.Download) }
+        compose.onNodeWithText(text(R.string.action_retry)).assertIsDisplayed()
+        compose.runOnIdle { state = UpdateState.Failed(UpdateFailure.Incompatible) }
+        compose.onNodeWithText(text(R.string.release_open_github)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.action_retry)).assertDoesNotExist()
     }
 }

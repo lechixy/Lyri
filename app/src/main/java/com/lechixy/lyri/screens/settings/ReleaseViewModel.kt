@@ -13,7 +13,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ReleaseViewModel @Inject constructor(private val settings: SettingsRepository, private val releases: ReleaseRepository) : ViewModel() {
+class ReleaseViewModel @Inject constructor(private val settings: SettingsRepository, private val releases: ReleaseRepository,
+    private val updater: AppUpdater) : ViewModel() {
     private val pending = MutableStateFlow<List<ReleaseDialogRequest>>(emptyList())
     val dialogs = pending.asStateFlow()
     private val historyState = MutableStateFlow(ReleaseHistoryState(loading = true))
@@ -23,6 +24,7 @@ class ReleaseViewModel @Inject constructor(private val settings: SettingsReposit
         historyJob = viewModelScope.launch {
             val current = BuildConfig.VERSION_NAME
             val whatsNew = settings.recordStartupVersion(current)
+            if (whatsNew) updater.discardDownloads()
             val fetched = refreshHistory(versionForNotes = current.takeIf { whatsNew })
             val requests = buildList {
                 if (whatsNew) add(ReleaseDialogRequest(ReleaseDialogMode.WhatsNew,
